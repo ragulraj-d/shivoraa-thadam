@@ -73,8 +73,9 @@ Google sign-in only works on domains listed under **Firebase console → Authent
 ## Security
 
 - HTTPS on Firebase Hosting uses TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 in browsers that support it.
-- `firebase.json` sets a strict Content-Security-Policy (only this site, Google sign-in, Firebase APIs, Google Fonts and flag images), `frame-ancestors 'none'`, HSTS and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required by the sign-in popup).
-- `robots.txt` asks AI crawlers to stay out. This is a request that well-behaved crawlers honour, not an enforcement.
+- `firebase.json` sets a strict Content-Security-Policy (only this site, Google sign-in, Firebase APIs, Google Fonts and flag images), `frame-ancestors 'none'`, `X-Robots-Tag: noindex…` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required by the sign-in popup).
+- `robots.txt` disallows all crawlers (search and AI). This is a request that well-behaved crawlers honour, not an enforcement.
+- HSTS is set by Firebase Hosting itself.
 - Data access is enforced server-side by `firebase/firestore.rules`. Anything the browser downloads (HTML, JS, CSS) can always be viewed by the visitor.
 
 ## Notes

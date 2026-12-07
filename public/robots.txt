@@ -1,20 +1,3 @@
-# SHIVORAA THADAM is a private, sign-in-only dashboard. Nothing here is meant for indexing or AI training.
-User-agent: GPTBot
-User-agent: ChatGPT-User
-User-agent: OAI-SearchBot
-User-agent: ClaudeBot
-User-agent: Claude-Web
-User-agent: anthropic-ai
-User-agent: Google-Extended
-User-agent: CCBot
-User-agent: PerplexityBot
-User-agent: Bytespider
-User-agent: Applebot-Extended
-User-agent: meta-externalagent
-User-agent: Amazonbot
-User-agent: cohere-ai
-Disallow: /
-
+# Private, sign-in-only dashboard: no crawling, indexing or AI training.
 User-agent: *
-Allow: /$
-Disallow: /assets/
+Disallow: /
