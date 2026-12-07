@@ -4,7 +4,7 @@
 
 Written in TypeScript and built with Vite. Hosted on Firebase Hosting, with Firestore and Google sign-in.
 
-**Live:** https://shivoraa-thadam.web.app
+**Live:** https://thadam.shivoraa.in (also https://shivoraa-thadam.web.app)
 
 ## Project structure
 
@@ -68,7 +68,7 @@ npm run deploy:rules     # Firestore rules (shared with Shivoraa Feedback, see b
 
 Thadam shares the `shivoraa` Firebase project, its Auth users and its `(default)` Firestore database with Shivoraa Feedback. A database has a single rules file, so `firebase/firestore.rules` here and `firestore/firestore.rules` in the Feedback repo must stay identical: whichever repo deploys last replaces the rules for both apps. Edit both copies together.
 
-Google sign-in only works on domains listed under **Firebase console → Authentication → Settings → Authorized domains**. `shivoraa-thadam.web.app` must be listed there.
+Sign-in runs on whichever hosted domain is open (`HOSTED_DOMAINS` in `src/core/config.ts`). Every such domain must be listed in **Firebase console → Authentication → Settings → Authorized domains**, and in the Google OAuth web client (the one Firebase's Google provider uses) as a JavaScript origin `https://<domain>` and a redirect URI `https://<domain>/__/auth/handler`.
 
 ## Security
 

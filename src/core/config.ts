@@ -3,11 +3,18 @@
 // On localhost a local demo backend is used instead (no sign-in).
 // ═══════════════════════════════════════════════
 
+/**
+ * Domains that serve this app from Firebase Hosting. Each one serves /__/auth/handler,
+ * and each must be listed in Firebase Auth "Authorized domains" and in the Google OAuth
+ * client's JavaScript origins and redirect URIs (https://<domain>/__/auth/handler).
+ */
+const HOSTED_DOMAINS = ['thadam.shivoraa.in', 'shivoraa-thadam.web.app'];
+
 // Firebase web config is public by design; access is enforced by firebase/firestore.rules.
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBNkP1uhg9vELIU73Y4gYSZsgTIMQfzFQA',
-  // Same domain as the site, so the sign-in popup works when third-party storage is blocked.
-  authDomain: 'shivoraa-thadam.web.app',
+  // Sign in on the domain being visited, so the popup works when third-party storage is blocked.
+  authDomain: HOSTED_DOMAINS.includes(location.hostname) ? location.hostname : HOSTED_DOMAINS[1],
   projectId: 'shivoraa',
   storageBucket: 'shivoraa.firebasestorage.app',
   messagingSenderId: '645652639735',
