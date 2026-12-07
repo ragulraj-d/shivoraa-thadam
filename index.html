@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="SHIVORAA THADAM — real-time website analytics with levels, streaks and trophies.">
+<meta name="theme-color" content="#ece6fb">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>SHIVORAA THADAM — Real-time Website Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- floating clay blobs in the background -->
+<div class="bg-blobs" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><span class="blob b4"></span></div>
+
+<!-- ══════════════════════════════════════════════
+     SIGN-IN SCREEN (skipped on localhost)
+     ══════════════════════════════════════════════ -->
+<div class="auth-screen" id="authScreen" style="display:none">
+  <div class="auth-window clay">
+    <div class="auth-body">
+      <div class="auth-left" id="authCard"><!-- filled by features/auth.ts --></div>
+      <div class="auth-right" id="authRight"><!-- filled by features/auth.ts --></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     MAIN APP
+     ══════════════════════════════════════════════ -->
+<div class="win" id="appWin" style="display:none">
+
+  <!-- Top HUD -->
+  <div class="titlebar">
+    <div class="tb-brand">
+      <div class="tb-logo">🌐</div>
+      <div><div class="tb-name">THADAM</div><div class="tb-tag">by Shivoraa</div></div>
+    </div>
+    <div class="hud">
+      <div class="hud-chip hud-lvl" title="Your level">⭐ <span id="hudLvl">Lv 1</span></div>
+      <div class="hud-chip hud-xp" title="Experience points">✨ <span id="hudXp">0 XP</span></div>
+      <div class="hud-chip hud-fire" title="Traffic streak">🔥 <span id="hudStreak">0d</span></div>
+      <div class="hud-chip hud-trophy" title="Trophies unlocked">🏆 <span id="hudTrophy">0/0</span></div>
+    </div>
+    <div class="tb-right">
+      <div class="live-pill" id="livePill"><div class="live-dot"></div><span id="liveTxt">Live · Firebase</span></div>
+    </div>
+  </div>
+
+  <!-- Mobile top bar -->
+  <div class="mob-bar">
+    <button class="mob-menu-btn" data-action="toggle-drawer" aria-label="Menu"><span></span><span></span><span></span></button>
+    <div class="mob-logo">THADAM</div>
+    <div class="hud-chip hud-lvl">⭐ <span id="hudLvlMob">Lv 1</span></div>
+  </div>
+
+  <div class="body">
+    <div class="sidebar-overlay" id="sbOverlay" data-action="close-drawer"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar drawer" id="sidebar">
+      <div class="user-box clay" id="userBox"></div>
+
+      <div class="sb-top">
+        <div class="nav-item active" id="navOv" data-action="nav-overview">
+          <span class="nav-ico">🏰</span><span>Base Camp</span>
+        </div>
+      </div>
+
+      <div class="sb-sec">My Sites</div>
+      <div class="site-list" id="siteList"></div>
+
+      <div class="sb-foot">
+        <button class="add-btn" data-action="open-add">＋ Add Site</button>
+
+        <div class="sync-box clay-in" id="syncCodeBox">
+          <div class="sync-lbl">🔄 Sync Code</div>
+          <div class="sync-code-row">
+            <div class="sync-code-val">——————</div>
+            <button class="sync-icon-btn" data-action="copy-sync-code" title="Copy code">📋</button>
+            <button class="sync-icon-btn" data-action="open-sync" title="Sync settings">⚙️</button>
+          </div>
+          <button class="sync-link-btn" data-action="open-sync">Team up with another account →</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main panel -->
+    <div class="main" id="mainPanel"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     MODALS
+     ══════════════════════════════════════════════ -->
+
+<!-- Add Site -->
+<div class="overlay" id="addModal">
+  <div class="modal clay">
+    <div class="modal-ttl">🌱 Add a New Site</div>
+    <label class="modal-lbl">Site Name</label>
+    <input class="modal-inp" id="inpName" type="text" placeholder="My Website" autocomplete="off">
+    <label class="modal-lbl">Website URL</label>
+    <input class="modal-inp" id="inpUrl" type="url" placeholder="https://example.com" autocomplete="off">
+    <label class="modal-lbl">Color Tag</label>
+    <div class="color-row" id="colorRow"></div>
+    <div class="recover">
+      <div class="recover-toggle" data-action="toggle-recover">
+        <span>↩ Recovering an existing site? Enter its ID</span>
+        <span id="recoverArrow" class="recover-arrow">▼</span>
+      </div>
+      <div id="recoverPanel" style="display:none">
+        <div class="note note-warn">
+          Find the site ID in your existing tracking snippet — looks like <code>site_xxxxxxxx</code>
+        </div>
+        <label class="modal-lbl">Existing Site ID</label>
+        <input class="modal-inp mono" id="inpSiteId" type="text" placeholder="site_xxxxxxxx">
+      </div>
+    </div>
+    <div class="modal-acts">
+      <button class="btn btn-sec" data-action="close-add">Cancel</button>
+      <button class="btn btn-pri" data-action="do-add">Add Site +50 XP</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rename -->
+<div class="overlay" id="renameModal">
+  <div class="modal clay">
+    <div class="modal-ttl">✏️ Rename Site</div>
+    <label class="modal-lbl">New Name</label>
+    <input class="modal-inp" id="inpRename" type="text" placeholder="Site name">
+    <div class="modal-acts">
+      <button class="btn btn-sec" data-action="close-rename">Cancel</button>
+      <button class="btn btn-pri" data-action="do-rename">Rename</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync Modal -->
+<div class="overlay" id="syncModal">
+  <div class="modal clay modal-wide">
+    <div class="modal-ttl">🤝 Team Sync</div>
+
+    <div class="tabs clay-in">
+      <button id="syncTabShare" class="tab active" data-action="sync-tab" data-tab="share">📤 Share</button>
+      <button id="syncTabJoin" class="tab" data-action="sync-tab" data-tab="join">📥 Join</button>
+      <button id="syncTabManage" class="tab" data-action="sync-tab" data-tab="manage">⚙️ Manage</button>
+    </div>
+
+    <div id="syncPanelShare"><div id="syncShareContent"></div></div>
+
+    <div id="syncPanelJoin" style="display:none">
+      <div class="modal-text">
+        Enter a sync code from another Google account to view their sites and visit data in your dashboard.
+      </div>
+      <label class="modal-lbl">Sync Code</label>
+      <input class="modal-inp mono code-inp" id="inpRedeemCode" type="text" placeholder="XXXXX-XXXXX" maxlength="11">
+      <div id="redeemResult"></div>
+      <div class="modal-acts">
+        <button class="btn btn-sec" data-action="close-sync">Close</button>
+        <button class="btn btn-pri" id="redeemBtn" data-action="redeem-code">Connect</button>
+      </div>
+    </div>
+
+    <div id="syncPanelManage" style="display:none">
+      <div id="syncManageContent"><div class="loading" style="height:80px"><div class="spinner"></div></div></div>
+      <div class="modal-acts">
+        <button class="btn btn-sec" data-action="close-sync">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toastTxt"></span></div>
+
+<script type="module" src="/src/main.ts"></script>
+
+</body>
+</html>

@@ -1,0 +1,76 @@
+# SHIVORAA THADAM
+
+*Thadam* (தடம் — "trace, footprint") is real-time website analytics with a gamified, claymorphism dashboard. Add a site, paste one `<script>` tag into its `<head>`, and visits stream in live. You get country, browser, OS and device for each visit, plus levels, XP, streaks, daily quests and trophies.
+
+Written in TypeScript and built with Vite. Hosted on Firebase Hosting, with Firestore and Google sign-in.
+
+**Live:** https://shivoraa-thadam.web.app
+
+## Project structure
+
+```
+SHIVORAA THADAM/
+├── index.html                  # page markup (Vite entry)
+├── public/                     # copied as-is: favicon.svg, robots.txt
+├── src/
+│   ├── main.ts                 # boot: pick backend, wire events, start auth
+│   ├── types.ts                # Site, Visit, SyncCode, stats types
+│   ├── styles.css              # claymorphism theme
+│   ├── core/
+│   │   ├── config.ts           # Firebase config, IS_LOCAL
+│   │   ├── backend.ts          # Store / AuthService interfaces
+│   │   ├── firebase-backend.ts # Firebase modular SDK (lazy-loaded in production)
+│   │   ├── local-backend.ts    # localhost demo backend (localStorage, no sign-in)
+│   │   ├── db.ts               # data layer: sites, visits, sync codes, migration
+│   │   ├── state.ts            # session state
+│   │   └── stats.ts            # dates + per-site analytics
+│   ├── ui/
+│   │   ├── actions.ts          # delegated data-action click handling
+│   │   ├── dom.ts              # $, esc, fmtN, toast, clipboard
+│   │   ├── charts.ts           # Chart.js wrappers
+│   │   ├── game.ts             # levels, XP, streaks, quests, trophies
+│   │   ├── modals.ts           # Add Site / Rename
+│   │   └── sidebar.ts          # site list, player card, context menu, drawer
+│   └── features/
+│       ├── auth.ts             # sign-in screen + session start/stop
+│       ├── overview.ts         # Base Camp
+│       ├── site-view.ts        # per-site live dashboard
+│       ├── sites.ts            # navigation + site CRUD
+│       ├── snippet.ts          # tracking-snippet generator
+│       └── sync.ts             # cross-account read-only sharing
+├── firebase/
+│   ├── firestore.rules
+│   └── firestore.indexes.json
+├── firebase.json               # hosting site "shivoraa-thadam", serves dist/
+└── .firebaserc                 # aliases: hosting → shivoraa, data → ragnet-app
+```
+
+Markup never uses inline `onclick`. Elements carry `data-action="…"` attributes, and `main.ts` registers one handler per action.
+
+## Develop
+
+```bash
+npm install
+npm run dev         # http://localhost:5000
+npm run typecheck   # tsc --noEmit
+npm run build       # type-check + production build into dist/
+npm run preview     # serve dist/ locally
+```
+
+On `localhost` there is **no sign-in**. The app uses a demo backend stored in the browser (`localStorage`). It has three sample sites, and a new fake visit arrives every few seconds. The ♻️ button on the player card resets the demo data.
+
+## Deploy
+
+```bash
+firebase login
+npm run deploy:hosting   # build + deploy to https://shivoraa-thadam.web.app (project "shivoraa")
+npm run deploy:rules     # Firestore rules → the data project (alias "data")
+```
+
+Hosting and data can live in different Firebase projects. The app reads and writes the project named in `src/core/config.ts`. Google sign-in only works on domains listed under **Firebase console → Authentication → Settings → Authorized domains** of that data project.
+
+## Notes
+
+- The Firebase web config in `config.ts` is public by design. Access is enforced by `firebase/firestore.rules`.
+- Visit documents can be created without auth, because tracking snippets write them. The rules check their shape and size.
+- Any signed-in user can read a site's visits if they know its `site_…` ID. Locking this down would require storing an owner on each `sites/{id}` document.

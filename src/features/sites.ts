@@ -1,0 +1,77 @@
+// ═══════════════════════════════════════════════
+// SITES — navigation and site CRUD
+// ═══════════════════════════════════════════════
+import { deleteSite, saveSite, updateSite } from '../core/db';
+import { state } from '../core/state';
+import type { Site } from '../types';
+import { $, setText, toast } from '../ui/dom';
+import { markSiteSeen } from '../ui/game';
+import { closeAdd, closeRename, getPickedColor, getRenamingId } from '../ui/modals';
+import { closeDrawer, renderSidebar, setActiveNav } from '../ui/sidebar';
+import { renderOverview } from './overview';
+import { renderSiteShell } from './site-view';
+
+const newSiteId = () => 'site_' + Math.random().toString(36).slice(2, 10);
+
+export function nav(view: 'overview'): void;
+export function nav(view: 'site', id: string): void;
+export function nav(view: 'overview' | 'site', id?: string): void {
+  closeDrawer();
+  state.view = view;
+  state.curSite = id ?? null;
+  setActiveNav(view, id);
+  if (view === 'overview') void renderOverview();
+  else if (id) {
+    markSiteSeen(id);
+    renderSiteShell(id);
+  }
+}
+
+export async function doAdd(): Promise<void> {
+  const name = $<HTMLInputElement>('inpName').value.trim();
+  let url = $<HTMLInputElement>('inpUrl').value.trim();
+  if (!name) { toast('⚠️ Enter a site name'); return; }
+  if (!url) { toast('⚠️ Enter a URL'); return; }
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+
+  const existingId = $<HTMLInputElement>('inpSiteId').value.trim();
+  if (existingId) {
+    if (!/^site_[a-z0-9]+$/i.test(existingId)) { toast('⚠️ Invalid site ID'); return; }
+    if (state.sites.some(s => s.id === existingId)) { toast('⚠️ Site ID already in dashboard'); return; }
+  }
+
+  const site: Site = { id: existingId || newSiteId(), name, url, color: getPickedColor(), added: Date.now(), owned: true };
+  try { await saveSite(site); } catch (e) { toast('⚠️ Could not save: ' + (e as Error).message); return; }
+  state.sites.push(site);
+  closeAdd();
+  renderSidebar();
+  toast(existingId
+    ? '✅ Site recovered — previous visit data connected!'
+    : "🌱 Site added! +50 XP — paste the snippet in your site's <head>");
+  nav('site', site.id);
+}
+
+export async function delSite(id: string): Promise<void> {
+  if (!confirm('Remove this site?\n\nIts visit data will remain stored.')) return;
+  try { await deleteSite(id); } catch (e) { toast('⚠️ Could not remove: ' + (e as Error).message); return; }
+  state.sites = state.sites.filter(s => s.id !== id);
+  delete state.counts[id];
+  renderSidebar();
+  toast('🗑️ Site removed');
+  nav('overview');
+}
+
+export async function doRename(): Promise<void> {
+  const name = $<HTMLInputElement>('inpRename').value.trim();
+  const id = getRenamingId();
+  if (!name || !id) return;
+  try { await updateSite(id, { name }); } catch (e) { toast('⚠️ Could not rename: ' + (e as Error).message); return; }
+  const s = state.sites.find(x => x.id === id);
+  if (s) {
+    s.name = name;
+    renderSidebar();
+    setText('siteNameEl', name);
+    toast('✅ Renamed');
+  }
+  closeRename();
+}

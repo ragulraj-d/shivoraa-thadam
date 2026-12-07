@@ -1,0 +1,28 @@
+{
+  "name": "shivoraa-thadam",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SHIVORAA THADAM \u2014 real-time website analytics dashboard with a gamified, claymorphism UI. TypeScript + Vite, Firebase Hosting + Firestore.",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run deploy:hosting && npm run deploy:rules",
+    "deploy:hosting": "npm run build && firebase deploy --only hosting --project hosting",
+    "deploy:rules": "firebase deploy --only firestore --project data",
+    "serve:firebase": "npm run build && firebase emulators:start --only hosting --project demo-shivoraa-thadam"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.1",
+    "firebase": "^10.14.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

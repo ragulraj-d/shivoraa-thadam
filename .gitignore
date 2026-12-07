@@ -1,0 +1,20 @@
+# Build
+dist/
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Old plain-JS version (local backup only)
+legacy/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
