@@ -6,7 +6,8 @@
 // Firebase web config is public by design; access is enforced by firebase/firestore.rules.
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyBNkP1uhg9vELIU73Y4gYSZsgTIMQfzFQA',
-  authDomain: 'shivoraa.firebaseapp.com',
+  // Same domain as the site, so the sign-in popup works when third-party storage is blocked.
+  authDomain: 'shivoraa-thadam.web.app',
   projectId: 'shivoraa',
   storageBucket: 'shivoraa.firebasestorage.app',
   messagingSenderId: '645652639735',
