@@ -8,7 +8,7 @@ import {
   setDoc, updateDoc, type DocumentData, type Firestore, type Query, type QueryConstraint
 } from 'firebase/firestore';
 import type { Backend, DocRow, QueryOptions } from './backend';
-import { FIREBASE_CONFIG } from './config';
+import { FIREBASE_CONFIG, FIRESTORE_DATABASE } from './config';
 
 function buildQuery(fs: Firestore, path: string, opts: QueryOptions = {}): Query<DocumentData> {
   const parts: QueryConstraint[] = [];
@@ -20,7 +20,7 @@ function buildQuery(fs: Firestore, path: string, opts: QueryOptions = {}): Query
 export function createFirebaseBackend(): Backend {
   const app = initializeApp(FIREBASE_CONFIG);
   const auth = getAuth(app);
-  const fs = getFirestore(app);
+  const fs = getFirestore(app, FIRESTORE_DATABASE);
 
   return {
     kind: 'firebase',

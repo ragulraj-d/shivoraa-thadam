@@ -42,7 +42,7 @@ SHIVORAA THADAM/
 │   ├── firestore.rules
 │   └── firestore.indexes.json
 ├── firebase.json               # hosting site "shivoraa-thadam", serves dist/
-└── .firebaserc                 # aliases: hosting → shivoraa, data → ragnet-app
+└── .firebaserc                 # default project: shivoraa
 ```
 
 Markup never uses inline `onclick`. Elements carry `data-action="…"` attributes, and `main.ts` registers one handler per action.
@@ -63,11 +63,13 @@ On `localhost` there is **no sign-in**. The app uses a demo backend stored in th
 
 ```bash
 firebase login
-npm run deploy:hosting   # build + deploy to https://shivoraa-thadam.web.app (project "shivoraa")
-npm run deploy:rules     # Firestore rules → the data project (alias "data")
+npm run deploy:hosting   # build + deploy to https://shivoraa-thadam.web.app
+npm run deploy:rules     # Firestore rules → the "thadam" database only
 ```
 
-Hosting and data can live in different Firebase projects. The app reads and writes the project named in `src/core/config.ts`. Google sign-in only works on domains listed under **Firebase console → Authentication → Settings → Authorized domains** of that data project.
+Thadam shares the `shivoraa` Firebase project (and its Auth users) with the other Shivoraa apps. Its data lives in a separate Firestore database named `thadam`, so its rules never replace the rules on the shared `(default)` database. **Never run `firebase deploy --only firestore` without the `:thadam` target from this repo.**
+
+Google sign-in only works on domains listed under **Firebase console → Authentication → Settings → Authorized domains**. `shivoraa-thadam.web.app` must be listed there.
 
 ## Notes
 

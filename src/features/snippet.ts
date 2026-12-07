@@ -2,7 +2,7 @@
 // SNIPPET — tracking script generator
 // The generated <script> is plain ES5 on purpose: it runs on users' sites.
 // ═══════════════════════════════════════════════
-import { FIREBASE_CONFIG } from '../core/config';
+import { FIREBASE_CONFIG, FIRESTORE_DATABASE } from '../core/config';
 import { state } from '../core/state';
 import type { Site } from '../types';
 import { byId, copyText, toast } from '../ui/dom';
@@ -37,7 +37,7 @@ export function genSnippet(site: Pick<Site, 'id' | 'name'>): string {
   }
   function track(ip,cc,browser){
     var d=getOSDevice(navigator.userAgent),now=Date.now();
-    fetch('https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/(default)/documents/sites/'+SID+'/visits',{
+    fetch('https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/${FIRESTORE_DATABASE}/documents/sites/'+SID+'/visits',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({fields:{
         ip:{stringValue:ip},country:{stringValue:cc},
