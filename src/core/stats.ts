@@ -20,6 +20,20 @@ export const ago = (ts: number): string => {
   return Math.floor(s / 86400) + 'd ago';
 };
 
+/** Exact visit time in the viewer's locale, e.g. "7 Dec, 2:35 pm". */
+export const fmtTime = (ts: number): string =>
+  new Date(Number(ts)).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** The same moment on the visitor's clock, e.g. "8:05 pm" in Asia/Kolkata; '' if unknown. */
+export function visitorClock(ts: number, tz: string | undefined): string {
+  if (!tz) return '';
+  try {
+    return new Date(Number(ts)).toLocaleTimeString(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
 export const sortTop = (obj: Counter, n: number): Array<[string, number]> =>
   Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
 
@@ -42,9 +56,12 @@ export function calcStats(visits: Visit[]): SiteStats {
     last7.push({ d, n: visits.filter(v => v.date === d).length });
   }
 
-  const dev: Counter = {}, br: Counter = {}, os: Counter = {}, ct: Counter = {};
+  const dev: Counter = {}, br: Counter = {}, os: Counter = {}, ct: Counter = {}, cty: Counter = {};
+  const hours: number[] = Array(24).fill(0);
   for (const v of visits) {
     bump(dev, v.device); bump(br, v.browser); bump(os, v.os); bump(ct, v.country);
+    if (v.city) bump(cty, v.country && v.country !== '?' ? `${v.city}, ${v.country}` : v.city);
+    hours[new Date(Number(v.ts)).getHours()]++;
   }
-  return { total: visits.length, today: todayCnt, uniq, avg, last7, dev, br, os, ct };
+  return { total: visits.length, today: todayCnt, uniq, avg, last7, dev, br, os, ct, cty, hours };
 }

@@ -312,12 +312,15 @@ service cloud.firestore {
       match /visits/{visitId} {
         allow read: if canViewSite(siteId);
         allow create: if exists(siteDoc(siteId))
-          && request.resource.data.keys().hasOnly(['ip', 'country', 'device', 'browser', 'os', 'url', 'ref', 'ts', 'date'])
+          && request.resource.data.keys().hasOnly(['ip', 'country', 'city', 'region', 'tz', 'device', 'browser', 'os', 'url', 'ref', 'ts', 'date'])
           && request.resource.data.ts is int
           && request.resource.data.date is string
           && request.resource.data.date.size() == 10
           && optString(request.resource.data, 'ip', 64)
           && optString(request.resource.data, 'country', 8)
+          && optString(request.resource.data, 'city', 80)
+          && optString(request.resource.data, 'region', 80)
+          && optString(request.resource.data, 'tz', 64)
           && optString(request.resource.data, 'device', 32)
           && optString(request.resource.data, 'browser', 32)
           && optString(request.resource.data, 'os', 32)

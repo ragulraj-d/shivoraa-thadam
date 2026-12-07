@@ -282,7 +282,7 @@ button{font-family:var(--disp)}
 .log-ttl{font-family:var(--disp);font-size:16px;font-weight:700;display:flex;align-items:center;gap:9px}
 .rec-dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
-.log-cols,.log-row{display:grid;grid-template-columns:1.3fr .9fr .9fr .9fr 1fr .8fr;gap:10px;align-items:center}
+.log-cols,.log-row{display:grid;grid-template-columns:1.1fr .8fr .8fr .8fr 1.6fr 1.2fr;gap:10px;align-items:center}
 .log-cols{margin:0 14px;padding:9px 12px;border-radius:14px;background:var(--clay2);box-shadow:var(--clay-in)}
 .col-h{font-family:var(--disp);font-size:11px;font-weight:800;color:var(--txt3);text-transform:uppercase;letter-spacing:.06em}
 .col-h:last-child{text-align:right}
@@ -299,6 +299,9 @@ button{font-family:var(--disp)}
 .c-dev,.c-os{color:var(--txt2)}
 .c-br{color:var(--txt1)}
 .c-ctry{display:flex;align-items:center;gap:6px}
+.c-place{overflow:hidden;text-overflow:ellipsis}
+.c-ts-abs{color:var(--txt1);font-weight:800}
+.c-ts-rel{font-size:11px;color:var(--txt3);font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .c-ts{text-align:right;color:var(--txt3);font-size:12px}
 
 /* ── Snippet ── */
@@ -433,7 +436,7 @@ button{font-family:var(--disp)}
   .hero-title{font-size:25px}
   .trophies{grid-template-columns:repeat(2,1fr)}
   .how-steps{grid-template-columns:1fr}
-  .log-cols,.log-row{grid-template-columns:1.3fr 1fr .8fr}
-  .log-cols .col-h:nth-child(n+3):not(:last-child),.log-row>*:nth-child(n+3):not(:last-child){display:none}
+  .log-cols,.log-row{grid-template-columns:1fr 1.3fr 1.1fr}
+  .log-cols .col-h:nth-child(n+2):nth-child(-n+4),.log-row>*:nth-child(n+2):nth-child(-n+4){display:none}
   .snip-hdr{flex-direction:column;align-items:stretch}
 }

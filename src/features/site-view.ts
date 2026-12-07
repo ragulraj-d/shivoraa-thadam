@@ -4,7 +4,7 @@
 import type { Unsubscribe } from '../core/backend';
 import { watchVisits } from '../core/db';
 import { state } from '../core/state';
-import { ago, calcStats, dayAgo, sortTop } from '../core/stats';
+import { ago, calcStats, dayAgo, fmtTime, sortTop, visitorClock } from '../core/stats';
 import type { Site, Visit } from '../types';
 import { mkBar, mkDonut, mkLine, pruneCharts } from '../ui/charts';
 import { $, byId, esc, flagImg, fmtN, initial, safeColor, setText } from '../ui/dom';
@@ -96,6 +96,10 @@ export function renderSiteShell(siteId: string): void {
     <div class="chart-card"><div class="chart-ttl">💻 Operating Systems</div><div class="ch150"><canvas id="chOS"></canvas></div></div>
     <div class="chart-card"><div class="chart-ttl">🌍 Top Countries</div><div class="ch150"><canvas id="chCt"></canvas></div></div>
   </div>
+  <div class="charts-2col">
+    <div class="chart-card"><div class="chart-ttl">🕐 Visits by Hour <span class="panel-sub">your time</span></div><div class="ch180"><canvas id="chHr"></canvas></div></div>
+    <div class="chart-card"><div class="chart-ttl">🏙️ Top Cities</div><div class="ch180"><canvas id="chCty"></canvas></div></div>
+  </div>
   <div class="log-card">
     <div class="log-hdr">
       <div class="log-ttl"><div class="rec-dot"></div>Live Visit Log</div>
@@ -104,7 +108,7 @@ export function renderSiteShell(siteId: string): void {
     <div class="log-cols">
       <div class="col-h">IP Address</div><div class="col-h">Device</div>
       <div class="col-h">Browser</div><div class="col-h">OS</div>
-      <div class="col-h">Country</div><div class="col-h">Time</div>
+      <div class="col-h">Location</div><div class="col-h">Time</div>
     </div>
     <div class="log-body" id="sv-log">
       <div style="height:140px;display:flex;align-items:center;justify-content:center">
@@ -125,11 +129,24 @@ export function renderSiteShell(siteId: string): void {
   listenSite(site);
 }
 
-const logRow = (v: Visit) => `<div class="log-row">
+function placeText(v: Visit): string {
+  const parts = [v.city, v.region !== v.city ? v.region : ''].filter(Boolean);
+  if (v.country && v.country !== '?') parts.push(v.country);
+  return parts.length ? parts.join(', ') : '?';
+}
+
+function logRow(v: Visit): string {
+  const place = placeText(v);
+  const clock = visitorClock(v.ts, v.tz);
+  // Only worth showing when the visitor's clock differs from the viewer's.
+  const theirs = clock && clock !== new Date(Number(v.ts)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) ? clock : '';
+  const tip = `${new Date(Number(v.ts)).toLocaleString()}${clock ? ` · visitor's time ${clock} (${v.tz})` : ''}`;
+  return `<div class="log-row">
   <div class="c-ip">${esc(v.ip || '?')}</div><div class="c-dev">${esc(v.device || '?')}</div>
   <div class="c-br">${esc(v.browser || '?')}</div><div class="c-os">${esc(v.os || '?')}</div>
-  <div class="c-ctry">${flagImg(v.country)}${esc(v.country || '?')}</div>
-  <div class="c-ts">${ago(v.ts)}</div></div>`;
+  <div class="c-ctry" title="${esc(place)}">${flagImg(v.country)}<span class="c-place">${esc(place)}</span></div>
+  <div class="c-ts" title="${esc(tip)}"><div class="c-ts-abs">${esc(fmtTime(v.ts))}</div><div class="c-ts-rel">${ago(v.ts)}${theirs ? ` · 🕐 ${esc(theirs)} their time` : ''}</div></div></div>`;
+}
 
 function paintSite(site: Site, visits: Visit[]): void {
   if (!isShowing(site.id) || chartFor !== site.id) return;
@@ -168,7 +185,8 @@ function paintSite(site: Site, visits: Visit[]): void {
   }
 
   const l7 = st.last7.map(x => new Date(x.d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-  const devE = sortTop(st.dev, 3), brE = sortTop(st.br, 6), osE = sortTop(st.os, 5), ctE = sortTop(st.ct, 8);
+  const devE = sortTop(st.dev, 3), brE = sortTop(st.br, 6), osE = sortTop(st.os, 5), ctE = sortTop(st.ct, 8), ctyE = sortTop(st.cty, 8);
+  const hourLabels = st.hours.map((_, h) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }));
   const keys = (e: Array<[string, number]>) => e.map(([k]) => k);
   const vals = (e: Array<[string, number]>) => e.map(([, v]) => v);
   setTimeout(() => {
@@ -178,5 +196,7 @@ function paintSite(site: Site, visits: Visit[]): void {
     mkBar('chBr', keys(brE), vals(brE), '#7c5cff');
     mkBar('chOS', keys(osE), vals(osE), '#2ec4b6', true);
     mkBar('chCt', keys(ctE), vals(ctE), '#ff7eb6', true);
+    mkBar('chHr', hourLabels, st.hours, '#ffb020');
+    mkBar('chCty', keys(ctyE), vals(ctyE), '#4d9fff', true);
   }, 30);
 }

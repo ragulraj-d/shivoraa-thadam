@@ -8,7 +8,7 @@ import type { Backend, DocRow, QueryOptions, Store } from './backend';
 
 type Doc = Record<string, unknown>;
 
-const KEY = 'thadam_local_db_v1';
+const KEY = 'thadam_local_db_v2';
 const USER: AppUser = { uid: 'local-dev', displayName: 'Local Player', email: 'localhost · demo mode', photoURL: null };
 
 const autoId = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
@@ -22,6 +22,19 @@ function weighted<T>(pairs: ReadonlyArray<readonly [T, number]>): T {
 
 const IPS = Array.from({ length: 60 }, () => [1, 2, 3, 4].map(() => Math.floor(Math.random() * 250) + 2).join('.'));
 
+const PLACES: Record<string, ReadonlyArray<readonly [string, string, string]>> = {
+  IN: [['Chennai', 'Tamil Nadu', 'Asia/Kolkata'], ['Coimbatore', 'Tamil Nadu', 'Asia/Kolkata'], ['Bengaluru', 'Karnataka', 'Asia/Kolkata'], ['Mumbai', 'Maharashtra', 'Asia/Kolkata'], ['New Delhi', 'Delhi', 'Asia/Kolkata']],
+  US: [['San Francisco', 'California', 'America/Los_Angeles'], ['New York', 'New York', 'America/New_York'], ['Austin', 'Texas', 'America/Chicago']],
+  GB: [['London', 'England', 'Europe/London']],
+  DE: [['Berlin', 'Berlin', 'Europe/Berlin'], ['Munich', 'Bavaria', 'Europe/Berlin']],
+  SG: [['Singapore', 'Singapore', 'Asia/Singapore']],
+  AE: [['Dubai', 'Dubai', 'Asia/Dubai']],
+  CA: [['Toronto', 'Ontario', 'America/Toronto']],
+  AU: [['Sydney', 'New South Wales', 'Australia/Sydney']],
+  FR: [['Paris', 'Île-de-France', 'Europe/Paris']],
+  JP: [['Tokyo', 'Tokyo', 'Asia/Tokyo']]
+};
+
 function fakeVisit(siteUrl: string, ts: number): Visit {
   const device = weighted([['Desktop', 5], ['Mobile', 6], ['Tablet', 1]] as const);
   const os = device === 'Desktop'
@@ -30,9 +43,10 @@ function fakeVisit(siteUrl: string, ts: number): Visit {
   const browser = os === 'iOS'
     ? weighted([['Safari', 5], ['Chrome', 2]] as const)
     : weighted([['Chrome', 8], ['Edge', 2], ['Firefox', 2], ['Brave', 1], ['Safari', os === 'macOS' ? 4 : 0.01], ['Opera', 0.5]] as const);
+  const country = weighted([['IN', 8], ['US', 5], ['GB', 2], ['DE', 2], ['SG', 1], ['AE', 1], ['CA', 1], ['AU', 1], ['FR', 1], ['JP', 1]] as const);
+  const [city, region, tz] = pick(PLACES[country]);
   return {
-    ip: pick(IPS),
-    country: weighted([['IN', 8], ['US', 5], ['GB', 2], ['DE', 2], ['SG', 1], ['AE', 1], ['CA', 1], ['AU', 1], ['FR', 1], ['JP', 1]] as const),
+    ip: pick(IPS), country, city, region, tz,
     device, browser, os, url: siteUrl, ref: '', ts,
     date: new Date(ts).toISOString().split('T')[0]
   };

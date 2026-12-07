@@ -35,32 +35,35 @@ export function genSnippet(site: Pick<Site, 'id' | 'name'>): string {
     if(/Safari\\//.test(u))return cb('Safari');
     cb('Other');
   }
-  function track(ip,cc,browser){
-    var d=getOSDevice(navigator.userAgent),now=Date.now();
+  function s(v,n){return String(v==null?'':v).slice(0,n)}
+  function track(g,browser){
+    var d=getOSDevice(navigator.userAgent),now=Date.now(),tz='';
+    try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
     fetch('https://firestore.googleapis.com/v1/projects/${FIREBASE_CONFIG.projectId}/databases/${FIRESTORE_DATABASE}/documents/sites/'+SID+'/visits',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({fields:{
-        ip:{stringValue:ip},country:{stringValue:cc},
+        ip:{stringValue:s(g.ip,64)},country:{stringValue:s(g.cc,8)},
+        city:{stringValue:s(g.city,80)},region:{stringValue:s(g.region,80)},tz:{stringValue:s(tz,64)},
         device:{stringValue:d.device},browser:{stringValue:browser},os:{stringValue:d.os},
         url:{stringValue:location.href},ref:{stringValue:document.referrer||''},
         ts:{integerValue:String(now)},date:{stringValue:new Date(now).toISOString().split('T')[0]}
       }})
     }).catch(function(){});
   }
-  function run(ip,cc){getBrowser(navigator.userAgent,function(br){track(ip,cc,br)})}
+  function run(g){getBrowser(navigator.userAgent,function(br){track(g,br)})}
   function parseCF(t){return{ip:(t.match(/ip=([^\\n]+)/)||[])[1]||'?',cc:(t.match(/loc=([^\\n]+)/)||[])[1]||'?'}}
   fetch('https://ipapi.co/json/')
     .then(function(r){return r.json()})
-    .then(function(g){if(g&&g.ip)run(g.ip,g.country_code||'?');else throw 0})
+    .then(function(g){if(g&&g.ip)run({ip:g.ip,cc:g.country_code||'?',city:g.city,region:g.region});else throw 0})
     .catch(function(){
       fetch('https://1.1.1.1/cdn-cgi/trace')
         .then(function(r){return r.text()})
-        .then(function(t){var d=parseCF(t);run(d.ip,d.cc)})
+        .then(function(t){var d=parseCF(t);run({ip:d.ip,cc:d.cc})})
         .catch(function(){
           fetch('https://api64.ipify.org?format=json')
             .then(function(r){return r.json()})
-            .then(function(g){run(g.ip||'?','?')})
-            .catch(function(){run('?','?')});
+            .then(function(g){run({ip:g.ip||'?',cc:'?'})})
+            .catch(function(){run({ip:'?',cc:'?'})});
         });
     });
 }();

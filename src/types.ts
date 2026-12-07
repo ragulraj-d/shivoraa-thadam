@@ -38,6 +38,11 @@ export interface Visit {
   ts: number;
   /** YYYY-MM-DD (UTC) */
   date: string;
+  /** City and region (state) from the IP lookup; empty or missing when unknown. */
+  city?: string;
+  region?: string;
+  /** Visitor's IANA time zone from their browser, e.g. "Asia/Kolkata". */
+  tz?: string;
 }
 
 /** sites/{siteId} — which account owns a site (claimed once, never transferred) */
@@ -79,6 +84,10 @@ export interface SiteStats {
   br: Counter;
   os: Counter;
   ct: Counter;
+  /** "City, CC" */
+  cty: Counter;
+  /** visits per hour of day (0–23) in the viewer's time zone */
+  hours: number[];
 }
 
 export interface SiteData {
