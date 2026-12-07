@@ -40,6 +40,12 @@ export interface Visit {
   date: string;
 }
 
+/** sites/{siteId} — which account owns a site (claimed once, never transferred) */
+export interface SiteOwnerDoc {
+  ownerUid: string;
+  createdAt: number;
+}
+
 /** syncCodes/{code} */
 export interface SyncCodeDoc {
   ownerUid: string;

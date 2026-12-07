@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════
 // DB — data layer (sites, visits, sync codes, legacy migration)
 // ═══════════════════════════════════════════════
-import type { Site, SiteDoc, SyncCodeDoc, SyncedAccountDoc, Visit } from '../types';
+import type { Site, SiteDoc, SiteOwnerDoc, SyncCodeDoc, SyncedAccountDoc, Visit } from '../types';
 import type { Backend, DocRow, Unsubscribe } from './backend';
 import { requireUser, state } from './state';
 
@@ -16,6 +16,25 @@ const syncedPath = (uid: string) => `users/${uid}/syncedAccounts`;
 const visitsPath = (siteId: string) => `sites/${siteId}/visits`;
 
 export const SYNC_CODE_TTL = 10 * 60 * 1000;
+
+/** Site IDs: "site_" + lowercase letters/digits (the Firestore rules accept 4–40). */
+export const SITE_ID_RE = /^site_[a-z0-9]{4,40}$/;
+
+/** Cryptographically random string from an alphabet (no Math.random for IDs or codes). */
+function randomString(alphabet: string, length: number): string {
+  const out: string[] = [];
+  const max = 256 - (256 % alphabet.length); // reject biased bytes
+  while (out.length < length) {
+    for (const b of crypto.getRandomValues(new Uint8Array(length * 2))) {
+      if (b < max && out.length < length) out.push(alphabet[b % alphabet.length]);
+    }
+  }
+  return out.join('');
+}
+
+export const newSiteId = (): string => 'site_' + randomString('abcdefghijklmnopqrstuvwxyz0123456789', 12);
+
+const isPermissionDenied = (e: unknown): boolean => (e as { code?: string } | null)?.code === 'permission-denied';
 
 // ── Sites (per user) ──
 async function listSitesOf(uid: string): Promise<DocRow<SiteDoc>[]> {
@@ -43,13 +62,39 @@ export async function loadSyncedSites(): Promise<Site[]> {
   return synced;
 }
 
+/**
+ * Make sure the signed-in user owns sites/{siteId}: claim it if nobody has,
+ * fail if another account already owns it.
+ */
+export async function claimSite(siteId: string): Promise<void> {
+  const uid = requireUser().uid;
+  const taken = new Error('This site ID belongs to another account');
+  let owner: SiteOwnerDoc | null;
+  try {
+    owner = await store().get<SiteOwnerDoc>(`sites/${siteId}`);
+  } catch (e) {
+    if (isPermissionDenied(e)) throw taken;
+    throw e;
+  }
+  if (!owner) {
+    const doc: SiteOwnerDoc = { ownerUid: uid, createdAt: Date.now() };
+    await store().set(`sites/${siteId}`, doc);
+  } else if (owner.ownerUid !== uid) {
+    throw taken;
+  }
+}
+
 export async function loadAllSites(): Promise<void> {
   const own = await loadOwnSites();
+  // Sites added before ownership records existed get claimed on first load.
+  await Promise.all(own.map(s => claimSite(s.id).catch(() => { /* owned elsewhere or offline */ })));
   const shared = await loadSyncedSites();
   state.sites = [...own, ...shared];
 }
 
+/** Claims the site (if needed) and adds it to the user's dashboard. */
 export async function saveSite(site: Pick<Site, 'id' | 'name' | 'url' | 'color' | 'added'>): Promise<void> {
+  await claimSite(site.id);
   const doc: SiteDoc = { name: site.name, url: site.url, color: site.color, added: site.added };
   await store().set(`${sitesPath(requireUser().uid)}/${site.id}`, doc);
 }
@@ -81,8 +126,7 @@ export function watchVisits(
 export async function generateSyncCode(): Promise<string> {
   const user = requireUser();
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const seg = (n: number) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-  const code = seg(5) + '-' + seg(5);
+  const code = randomString(chars, 5) + '-' + randomString(chars, 5);
   const now = Date.now();
   const doc: SyncCodeDoc = {
     ownerUid: user.uid,
@@ -113,22 +157,3 @@ export async function removeSyncedAccount(ownerUid: string): Promise<void> {
   await store().remove(`${syncedPath(requireUser().uid)}/${ownerUid}`);
 }
 
-// ── Migration: old sync-code owner token → current Google account ──
-/** Returns how many sites were restored (0 if nothing to do or on failure). */
-export async function migrateLegacySites(): Promise<number> {
-  try {
-    const oldToken = localStorage.getItem('rn_owner');
-    if (!oldToken) return 0;
-    const old = await store().list<SiteDoc>(`owners/${oldToken}/sites`);
-    if (!old.length) { localStorage.removeItem('rn_owner'); return 0; }
-    const existing = new Set((await loadOwnSites()).map(s => s.id));
-    let count = 0;
-    for (const r of old) {
-      if (!existing.has(r.id)) { await saveSite({ id: r.id, ...r.data }); count++; }
-    }
-    localStorage.removeItem('rn_owner');
-    return count;
-  } catch {
-    return 0;
-  }
-}

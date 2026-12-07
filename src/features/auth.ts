@@ -2,7 +2,7 @@
 // AUTH — Google sign-in screen + session start/stop (skipped on localhost)
 // ═══════════════════════════════════════════════
 import { APP_VERSION, IS_LOCAL } from '../core/config';
-import { getBackend, loadAllSites, migrateLegacySites } from '../core/db';
+import { getBackend, loadAllSites } from '../core/db';
 import { state } from '../core/state';
 import type { AppUser } from '../types';
 import { $, esc, toast } from '../ui/dom';
@@ -94,10 +94,6 @@ async function onUser(user: AppUser | null): Promise<void> {
   }
   renderUserBox(user);
 
-  if (!IS_LOCAL) {
-    const restored = await migrateLegacySites();
-    if (restored > 0) toast(`✅ ${restored} site${restored !== 1 ? 's' : ''} restored from your previous session`);
-  }
   try { await loadAllSites(); } catch (e) { console.warn(e); state.sites = []; }
   renderSyncBox();
   renderSidebar();

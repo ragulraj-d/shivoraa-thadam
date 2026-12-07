@@ -102,9 +102,9 @@
   <div class="modal clay">
     <div class="modal-ttl">🌱 Add a New Site</div>
     <label class="modal-lbl">Site Name</label>
-    <input class="modal-inp" id="inpName" type="text" placeholder="My Website" autocomplete="off">
+    <input class="modal-inp" id="inpName" type="text" maxlength="100" placeholder="My Website" autocomplete="off">
     <label class="modal-lbl">Website URL</label>
-    <input class="modal-inp" id="inpUrl" type="url" placeholder="https://example.com" autocomplete="off">
+    <input class="modal-inp" id="inpUrl" type="url" maxlength="2048" placeholder="https://example.com" autocomplete="off">
     <label class="modal-lbl">Color Tag</label>
     <div class="color-row" id="colorRow"></div>
     <div class="recover">
@@ -117,7 +117,7 @@
           Find the site ID in your existing tracking snippet — looks like <code>site_xxxxxxxx</code>
         </div>
         <label class="modal-lbl">Existing Site ID</label>
-        <input class="modal-inp mono" id="inpSiteId" type="text" placeholder="site_xxxxxxxx">
+        <input class="modal-inp mono" id="inpSiteId" type="text" maxlength="45" placeholder="site_xxxxxxxx">
       </div>
     </div>
     <div class="modal-acts">
@@ -132,7 +132,7 @@
   <div class="modal clay">
     <div class="modal-ttl">✏️ Rename Site</div>
     <label class="modal-lbl">New Name</label>
-    <input class="modal-inp" id="inpRename" type="text" placeholder="Site name">
+    <input class="modal-inp" id="inpRename" type="text" maxlength="100" placeholder="Site name">
     <div class="modal-acts">
       <button class="btn btn-sec" data-action="close-rename">Cancel</button>
       <button class="btn btn-pri" data-action="do-rename">Rename</button>

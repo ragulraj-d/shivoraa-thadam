@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════
 // SITES — navigation and site CRUD
 // ═══════════════════════════════════════════════
-import { deleteSite, saveSite, updateSite } from '../core/db';
+import { deleteSite, newSiteId, saveSite, SITE_ID_RE, updateSite } from '../core/db';
 import { state } from '../core/state';
 import type { Site } from '../types';
 import { $, setText, toast } from '../ui/dom';
@@ -10,8 +10,6 @@ import { closeAdd, closeRename, getPickedColor, getRenamingId } from '../ui/moda
 import { closeDrawer, renderSidebar, setActiveNav } from '../ui/sidebar';
 import { renderOverview } from './overview';
 import { renderSiteShell } from './site-view';
-
-const newSiteId = () => 'site_' + Math.random().toString(36).slice(2, 10);
 
 export function nav(view: 'overview'): void;
 export function nav(view: 'site', id: string): void;
@@ -32,11 +30,13 @@ export async function doAdd(): Promise<void> {
   let url = $<HTMLInputElement>('inpUrl').value.trim();
   if (!name) { toast('⚠️ Enter a site name'); return; }
   if (!url) { toast('⚠️ Enter a URL'); return; }
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  if (name.length > 100) { toast('⚠️ Site name is too long (max 100 characters)'); return; }
+  url = /^https?:\/\//i.test(url) ? url.replace(/^https?/i, m => m.toLowerCase()) : 'https://' + url;
+  if (url.length > 2048) { toast('⚠️ URL is too long'); return; }
 
-  const existingId = $<HTMLInputElement>('inpSiteId').value.trim();
+  const existingId = $<HTMLInputElement>('inpSiteId').value.trim().toLowerCase();
   if (existingId) {
-    if (!/^site_[a-z0-9]+$/i.test(existingId)) { toast('⚠️ Invalid site ID'); return; }
+    if (!SITE_ID_RE.test(existingId)) { toast('⚠️ Invalid site ID'); return; }
     if (state.sites.some(s => s.id === existingId)) { toast('⚠️ Site ID already in dashboard'); return; }
   }
 
@@ -65,6 +65,7 @@ export async function doRename(): Promise<void> {
   const name = $<HTMLInputElement>('inpRename').value.trim();
   const id = getRenamingId();
   if (!name || !id) return;
+  if (name.length > 100) { toast('⚠️ Site name is too long (max 100 characters)'); return; }
   try { await updateSite(id, { name }); } catch (e) { toast('⚠️ Could not rename: ' + (e as Error).message); return; }
   const s = state.sites.find(x => x.id === id);
   if (s) {

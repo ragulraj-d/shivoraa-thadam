@@ -196,21 +196,64 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------- //
-    // Thadam — website analytics (shivoraa-thadam.web.app)
+    // Thadam — website analytics (thadam.shivoraa.in)
     //
-    // Source of truth for this whole file is shared: the Feedback repo and
-    // the Thadam repo both deploy it to the (default) database, so any change
-    // here must be copied to the other repo or the next deploy undoes it.
+    // This file is shared: the Feedback repo and the Thadam repo both deploy
+    // it to the (default) database, so any change here must be copied to the
+    // other repo or the next deploy from there undoes it.
+    //
+    // Model: sites/{siteId} records which account owns a site. Visits are
+    // readable only by that owner and by accounts the owner has shared with
+    // (users/{viewer}/syncedAccounts/{owner}). Thadam only offers Google
+    // sign-in, so accounts from other providers on this project get nothing.
     // ---------------------------------------------------------------- //
-    function isSelf(uid) {
-      return signedIn() && request.auth.uid == uid;
+    function thadamUser() {
+      return request.auth != null
+             && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
-    // Per-user site list: the owner reads and writes; synced viewers read.
+    function isSelf(uid) {
+      return thadamUser() && request.auth.uid == uid;
+    }
+
+    function hasGrantFrom(ownerUid) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)/syncedAccounts/$(ownerUid));
+    }
+
+    function siteDoc(siteId) {
+      return /databases/$(database)/documents/sites/$(siteId);
+    }
+
+    function ownsSite(siteId) {
+      return exists(siteDoc(siteId)) && get(siteDoc(siteId)).data.ownerUid == request.auth.uid;
+    }
+
+    function canViewSite(siteId) {
+      return thadamUser() && exists(siteDoc(siteId))
+             && (get(siteDoc(siteId)).data.ownerUid == request.auth.uid
+                 || hasGrantFrom(get(siteDoc(siteId)).data.ownerUid));
+    }
+
+    function validSiteEntry(d) {
+      return d.keys().hasOnly(['name', 'url', 'color', 'added'])
+             && d.keys().hasAll(['name', 'url', 'color', 'added'])
+             && d.name is string && d.name.size() >= 1 && d.name.size() <= 100
+             && d.url is string && d.url.size() <= 2048 && d.url.matches('https?://.+')
+             && d.color is string && d.color.matches('#[0-9a-fA-F]{3,8}')
+             && d.added is int;
+    }
+
+    function optString(d, key, maxLen) {
+      return !(key in d) || (d[key] is string && d[key].size() <= maxLen);
+    }
+
+    // A user's dashboard list of sites. Writing an entry requires owning the site.
     match /users/{userId}/sites/{siteId} {
-      allow read, write: if isSelf(userId);
-      allow read: if signedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)/syncedAccounts/$(userId));
+      allow read: if isSelf(userId) || (thadamUser() && hasGrantFrom(userId));
+      allow create, update: if isSelf(userId)
+        && validSiteEntry(request.resource.data)
+        && ownsSite(siteId);
+      allow delete: if isSelf(userId);
     }
 
     // Sync grants: created only by redeeming a valid, unexpired code from that owner.
@@ -218,7 +261,10 @@ service cloud.firestore {
       allow read, delete: if isSelf(userId);
       allow create: if isSelf(userId)
         && ownerUid != userId
+        && request.resource.data.keys().hasOnly(['ownerUid', 'label', 'code', 'addedAt'])
         && request.resource.data.ownerUid == ownerUid
+        && request.resource.data.label is string && request.resource.data.label.size() <= 200
+        && request.resource.data.addedAt is int
         && request.resource.data.code is string
         && exists(/databases/$(database)/documents/syncCodes/$(request.resource.data.code))
         && get(/databases/$(database)/documents/syncCodes/$(request.resource.data.code)).data.ownerUid == ownerUid
@@ -230,29 +276,53 @@ service cloud.firestore {
       allow read, write: if isSelf(userId);
     }
 
-    // Sync codes: any signed-in user can read one to redeem it; the owner creates and deletes.
+    // Sync codes: fetch one by its exact code to redeem it. Listing is never
+    // allowed, otherwise anyone could collect and redeem other people's codes.
     match /syncCodes/{code} {
-      allow read: if signedIn();
-      allow create: if signedIn()
+      allow get: if thadamUser();
+      allow list: if false;
+      allow create: if thadamUser()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'createdAt', 'expiresAt'])
         && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerName is string && request.resource.data.ownerName.size() <= 200
+        && request.resource.data.createdAt is int
         && request.resource.data.expiresAt is int
         && request.resource.data.expiresAt <= request.time.toMillis() + 15 * 60 * 1000;
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow delete: if thadamUser() && resource.data.ownerUid == request.auth.uid;
     }
 
-    // Visits: tracking snippets on users' websites create them without auth,
-    // so the shape and size are checked; signed-in users read.
+    // Site ownership. Claimed once by the first Google account to add the
+    // site ID; never transferred or deleted. Reading a site ID nobody has
+    // claimed yet is allowed so the app can check before claiming it.
     match /sites/{siteId} {
-      allow read: if signedIn();
+      allow get: if thadamUser()
+        && (resource == null
+            || resource.data.ownerUid == request.auth.uid
+            || hasGrantFrom(resource.data.ownerUid));
+      allow list: if false;
+      allow create: if thadamUser()
+        && siteId.matches('site_[a-z0-9]{4,40}')
+        && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow update, delete: if false;
+
+      // Visits: tracking snippets on users' websites create them without
+      // auth, so only claimed sites accept them and every field is checked.
       match /visits/{visitId} {
-        allow read: if signedIn();
-        allow create: if request.resource.data.ts is int
+        allow read: if canViewSite(siteId);
+        allow create: if exists(siteDoc(siteId))
+          && request.resource.data.keys().hasOnly(['ip', 'country', 'device', 'browser', 'os', 'url', 'ref', 'ts', 'date'])
+          && request.resource.data.ts is int
           && request.resource.data.date is string
           && request.resource.data.date.size() == 10
-          && request.resource.data.size() <= 12
-          && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 2048))
-          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 2048))
-          && (!('ip' in request.resource.data) || (request.resource.data.ip is string && request.resource.data.ip.size() <= 64));
+          && optString(request.resource.data, 'ip', 64)
+          && optString(request.resource.data, 'country', 8)
+          && optString(request.resource.data, 'device', 32)
+          && optString(request.resource.data, 'browser', 32)
+          && optString(request.resource.data, 'os', 32)
+          && optString(request.resource.data, 'url', 2048)
+          && optString(request.resource.data, 'ref', 2048);
         allow update, delete: if false;
       }
     }

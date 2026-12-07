@@ -76,10 +76,15 @@ Sign-in runs on whichever hosted domain is open (`HOSTED_DOMAINS` in `src/core/c
 - `firebase.json` sets a strict Content-Security-Policy (only this site, Google sign-in, Firebase APIs, Google Fonts and flag images), `frame-ancestors 'none'`, `X-Robots-Tag: noindex…` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required by the sign-in popup).
 - `robots.txt` disallows all crawlers (search and AI). This is a request that well-behaved crawlers honour, not an enforcement.
 - HSTS is set by Firebase Hosting itself.
-- Data access is enforced server-side by `firebase/firestore.rules`. Anything the browser downloads (HTML, JS, CSS) can always be viewed by the visitor.
+- Data access is enforced server-side by `firebase/firestore.rules`:
+  - `sites/{siteId}` records the owning account, claimed once by the first Google account that adds the site ID and never transferred.
+  - Visits are readable only by the site's owner and by accounts the owner shared with through a sync code.
+  - Only claimed sites accept visits from the tracking snippet, and every visit field is type- and size-checked.
+  - Sync codes can be fetched only by their exact code, never listed. Codes and site IDs come from `crypto.getRandomValues`.
+  - Only Google sign-in accounts can use Thadam data, even though the shared project allows other providers.
+- Anything the browser downloads (HTML, JS, CSS) can always be viewed by the visitor.
 
 ## Notes
 
 - The Firebase web config in `config.ts` is public by design. Access is enforced by `firebase/firestore.rules`.
 - Visit documents can be created without auth, because tracking snippets write them. The rules check their shape and size.
-- Any signed-in user can read a site's visits if they know its `site_…` ID. Locking this down would require storing an owner on each `sites/{id}` document.
