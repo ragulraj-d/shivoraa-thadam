@@ -33,6 +33,18 @@
           {
             "key": "Permissions-Policy",
             "value": "camera=(), microphone=(), geolocation=()"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://flagcdn.com https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://apis.google.com; frame-src https://shivoraa.firebaseapp.com https://accounts.google.com https://apis.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+          },
+          {
+            "key": "Cross-Origin-Opener-Policy",
+            "value": "same-origin-allow-popups"
+          },
+          {
+            "key": "Strict-Transport-Security",
+            "value": "max-age=63072000; includeSubDomains; preload"
           }
         ]
       },
@@ -65,13 +77,10 @@
       }
     ]
   },
-  "firestore": [
-    {
-      "database": "thadam",
-      "rules": "firebase/firestore.rules",
-      "indexes": "firebase/firestore.indexes.json"
-    }
-  ],
+  "firestore": {
+    "database": "(default)",
+    "rules": "firebase/firestore.rules"
+  },
   "emulators": {
     "hosting": {
       "port": 5000

@@ -14,10 +14,10 @@ export const FIREBASE_CONFIG = {
 } as const;
 
 /**
- * Thadam keeps its own Firestore database inside the shared "shivoraa" project,
- * so its data and rules never mix with the other Shivoraa apps' (default) database.
+ * Thadam shares the (default) Firestore database of the "shivoraa" project with
+ * Shivoraa Feedback. Both repos deploy the same firebase/firestore.rules file.
  */
-export const FIRESTORE_DATABASE = 'thadam';
+export const FIRESTORE_DATABASE = '(default)';
 
 export const IS_LOCAL =
   ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname) || location.protocol === 'file:';

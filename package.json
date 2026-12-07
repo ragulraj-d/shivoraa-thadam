@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "deploy": "npm run deploy:hosting && npm run deploy:rules",
     "deploy:hosting": "npm run build && firebase deploy --only hosting --project shivoraa",
-    "deploy:rules": "firebase deploy --only firestore:thadam --project shivoraa",
+    "deploy:rules": "firebase deploy --only firestore:rules --project shivoraa",
     "serve:firebase": "npm run build && firebase emulators:start --only hosting --project demo-shivoraa-thadam"
   },
   "dependencies": {

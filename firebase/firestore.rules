@@ -1,21 +1,222 @@
 rules_version = '2';
+
+// Shivoraa Studio — Firestore security rules.
+//
+// There is no server in this deployment, so these rules ARE the authorization
+// layer. Every read and write from the browser is checked here and nowhere
+// else. A gap here is a data breach, not a bug.
+//
+// The model: data lives under a workspace, and a workspace carries a members
+// map of uid -> role. Access is decided by looking up the caller's uid in that
+// map, so membership is checked on the server side of every single operation.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
-    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    // ---------------------------------------------------------------- //
+    // Helpers
+    // ---------------------------------------------------------------- //
+    function signedIn() {
+      return request.auth != null;
+    }
 
-    // Per-user site config — owner writes; synced viewers may read
+    function workspace(wsId) {
+      return get(/databases/$(database)/documents/workspaces/$(wsId)).data;
+    }
+
+    function role(wsId) {
+      return workspace(wsId).members[request.auth.uid];
+    }
+
+    function isMember(wsId) {
+      return signedIn() && request.auth.uid in workspace(wsId).members;
+    }
+
+    // For the workspace document itself, read membership from the document
+    // being evaluated rather than fetching it. A collection query cannot use
+    // get() — Firestore evaluates list rules per result document with no extra
+    // reads available — so a get()-based rule denies the whole query.
+    function isMemberOfThis() {
+      return signedIn() && request.auth.uid in resource.data.memberIds;
+    }
+
+    function canWrite(wsId) {
+      return isMember(wsId) && role(wsId) in ['owner', 'editor'];
+    }
+
+    function isOwner(wsId) {
+      return isMember(wsId) && role(wsId) == 'owner';
+    }
+
+    // ---------------------------------------------------------------- //
+    // Users — a person may only ever read or write their own profile
+    // ---------------------------------------------------------------- //
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ---------------------------------------------------------------- //
+    // Workspaces
+    // ---------------------------------------------------------------- //
+    match /workspaces/{wsId} {
+      // Works for both a direct get and a collection query.
+      allow read: if isMemberOfThis();
+
+      // On create the caller must make themselves owner. Without this check a
+      // user could create a workspace listing someone else as owner, or list
+      // themselves into a workspace they should not be in.
+      //
+      // memberIds must agree with members: it is the queryable mirror of that
+      // map, and letting the two diverge would mean a workspace visible to
+      // someone the members map never granted access to.
+      allow create: if signedIn()
+                    && request.resource.data.members[request.auth.uid] == 'owner'
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.memberIds.hasOnly([request.auth.uid]);
+
+      // Only an owner changes membership, and ownerId is immutable — otherwise
+      // an editor could promote themselves by rewriting the field.
+      allow update: if isOwner(wsId)
+                    && request.resource.data.ownerId == resource.data.ownerId
+                    && request.resource.data.memberIds.hasAll(
+                         request.resource.data.members.keys())
+                    && request.resource.data.members.keys().hasAll(
+                         request.resource.data.memberIds);
+
+      allow delete: if isOwner(wsId);
+
+      // -------------------------------------------------------------- //
+      // Everything a workspace contains inherits its membership check
+      // -------------------------------------------------------------- //
+      match /collections/{docId} {
+        allow read: if isMember(wsId);
+        allow write: if canWrite(wsId);
+      }
+
+      match /requests/{docId} {
+        allow read: if isMember(wsId);
+        allow write: if canWrite(wsId);
+      }
+
+      match /environments/{docId} {
+        allow read: if isMember(wsId);
+        allow write: if canWrite(wsId);
+      }
+
+      match /history/{docId} {
+        allow read: if isMember(wsId);
+        // History is append-only. Editing a past execution would let someone
+        // rewrite what actually happened, which defeats the point of having it.
+        allow create: if isMember(wsId);
+        allow delete: if canWrite(wsId);
+        allow update: if false;
+      }
+
+      match /conversations/{docId} {
+        allow read: if isMember(wsId);
+        allow write: if canWrite(wsId);
+
+        match /messages/{msgId} {
+          allow read: if isMember(wsId);
+          allow create: if canWrite(wsId);
+          allow update, delete: if canWrite(wsId);
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------- //
+    // Trainer evaluations — feedback.shivoraa.in
+    //
+    // Submission is open to the world: respondents are trainees on a public
+    // link, with no account and nothing to sign in with. That makes create the
+    // one unauthenticated write in this database, so the shape of an accepted
+    // document is pinned down field by field below — an open create rule with
+    // no validation is an open door for arbitrary data.
+    //
+    // Reading is a different matter. Responses carry names and candid opinions
+    // about a named trainer, so reads are restricted to the single admin
+    // account rather than to any signed-in user, which would otherwise mean
+    // every Studio user in this project.
+    // ---------------------------------------------------------------- //
+    // Pinned to a uid rather than an email address. Email/password sign-up is
+    // open on this project, so an email comparison would hand read access to
+    // anyone who registered that address first, and requiring a verified email
+    // instead would depend on a mailbox that does not receive post. A uid is
+    // issued once by Firebase and cannot be claimed by registering.
+    function isFeedbackAdmin() {
+      return request.auth != null
+             && request.auth.uid == '4aBjuGLncgYZ8EPcokyldBR8lmC3';
+    }
+
+    function score(v) {
+      return v is int && v >= 0 && v <= 5;
+    }
+
+    function text(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    match /evaluations/{docId} {
+      allow read: if isFeedbackAdmin();
+
+      allow create: if
+        request.resource.data.keys().hasOnly([
+          'name', 'ts', 'createdAt',
+          't_clarity', 't_examples', 'b_respect', 'b_energy',
+          'c_clarity', 'c_availability', 'overall', 'nps',
+          'best', 'improve'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'createdAt',
+          't_clarity', 't_examples', 'b_respect', 'b_energy',
+          'c_clarity', 'c_availability', 'overall', 'nps',
+          'best', 'improve'
+        ])
+        && score(request.resource.data.t_clarity)
+        && score(request.resource.data.t_examples)
+        && score(request.resource.data.b_respect)
+        && score(request.resource.data.b_energy)
+        && score(request.resource.data.c_clarity)
+        && score(request.resource.data.c_availability)
+        && score(request.resource.data.overall)
+        && request.resource.data.nps is int
+        && request.resource.data.nps >= 0
+        && request.resource.data.nps <= 10
+        && text(request.resource.data.name, 80)
+        && text(request.resource.data.best, 2000)
+        && text(request.resource.data.improve, 2000)
+        && text(request.resource.data.ts, 60)
+        // Pin the timestamp to the server clock so a submitter cannot
+        // backdate or forward-date a response.
+        && request.resource.data.createdAt == request.time;
+
+      // A response is a record of what someone said at a point in time.
+      // Nobody edits it afterwards, including the admin.
+      allow update, delete: if false;
+    }
+
+    // ---------------------------------------------------------------- //
+    // Thadam — website analytics (shivoraa-thadam.web.app)
+    //
+    // Source of truth for this whole file is shared: the Feedback repo and
+    // the Thadam repo both deploy it to the (default) database, so any change
+    // here must be copied to the other repo or the next deploy undoes it.
+    // ---------------------------------------------------------------- //
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Per-user site list: the owner reads and writes; synced viewers read.
     match /users/{userId}/sites/{siteId} {
-      allow read, write: if isUser(userId);
+      allow read, write: if isSelf(userId);
       allow read: if signedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)/syncedAccounts/$(userId));
     }
 
-    // Synced account grants — created only by redeeming a valid, unexpired code from that owner
+    // Sync grants: created only by redeeming a valid, unexpired code from that owner.
     match /users/{userId}/syncedAccounts/{ownerUid} {
-      allow read, delete: if isUser(userId);
-      allow create: if isUser(userId)
+      allow read, delete: if isSelf(userId);
+      allow create: if isSelf(userId)
         && ownerUid != userId
         && request.resource.data.ownerUid == ownerUid
         && request.resource.data.code is string
@@ -24,12 +225,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/syncCodes/$(request.resource.data.code)).data.expiresAt > request.time.toMillis();
     }
 
-    // User metadata (current sync code)
+    // The user's current sync code.
     match /userMeta/{userId} {
-      allow read, write: if isUser(userId);
+      allow read, write: if isSelf(userId);
     }
 
-    // Sync codes — any signed-in user can read to redeem; owner creates/deletes
+    // Sync codes: any signed-in user can read one to redeem it; the owner creates and deletes.
     match /syncCodes/{code} {
       allow read: if signedIn();
       allow create: if signedIn()
@@ -39,13 +240,8 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
-    // Legacy sync-code data — read-only, used once to migrate old sites
-    match /owners/{ownerId}/sites/{siteId} {
-      allow read: if signedIn();
-      allow write: if false;
-    }
-
-    // Visit data — tracking snippets write without auth (validated), signed-in users read
+    // Visits: tracking snippets on users' websites create them without auth,
+    // so the shape and size are checked; signed-in users read.
     match /sites/{siteId} {
       allow read: if signedIn();
       match /visits/{visitId} {
@@ -59,6 +255,12 @@ service cloud.firestore {
           && (!('ip' in request.resource.data) || (request.resource.data.ip is string && request.resource.data.ip.size() <= 64));
         allow update, delete: if false;
       }
+    }
+
+    // Anything not matched above is denied. Firestore defaults to deny, but
+    // stating it makes the intent explicit to the next reader.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

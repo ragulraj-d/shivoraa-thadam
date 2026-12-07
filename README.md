@@ -39,8 +39,7 @@ SHIVORAA THADAM/
 │       ├── snippet.ts          # tracking-snippet generator
 │       └── sync.ts             # cross-account read-only sharing
 ├── firebase/
-│   ├── firestore.rules
-│   └── firestore.indexes.json
+│   └── firestore.rules         # shared with the Feedback repo — keep identical
 ├── firebase.json               # hosting site "shivoraa-thadam", serves dist/
 └── .firebaserc                 # default project: shivoraa
 ```
@@ -64,12 +63,19 @@ On `localhost` there is **no sign-in**. The app uses a demo backend stored in th
 ```bash
 firebase login
 npm run deploy:hosting   # build + deploy to https://shivoraa-thadam.web.app
-npm run deploy:rules     # Firestore rules → the "thadam" database only
+npm run deploy:rules     # Firestore rules (shared with Shivoraa Feedback, see below)
 ```
 
-Thadam shares the `shivoraa` Firebase project (and its Auth users) with the other Shivoraa apps. Its data lives in a separate Firestore database named `thadam`, so its rules never replace the rules on the shared `(default)` database. **Never run `firebase deploy --only firestore` without the `:thadam` target from this repo.**
+Thadam shares the `shivoraa` Firebase project, its Auth users and its `(default)` Firestore database with Shivoraa Feedback. A database has a single rules file, so `firebase/firestore.rules` here and `firestore/firestore.rules` in the Feedback repo must stay identical: whichever repo deploys last replaces the rules for both apps. Edit both copies together.
 
 Google sign-in only works on domains listed under **Firebase console → Authentication → Settings → Authorized domains**. `shivoraa-thadam.web.app` must be listed there.
+
+## Security
+
+- HTTPS on Firebase Hosting uses TLS 1.3 with the hybrid post-quantum key exchange X25519MLKEM768 in browsers that support it.
+- `firebase.json` sets a strict Content-Security-Policy (only this site, Google sign-in, Firebase APIs, Google Fonts and flag images), `frame-ancestors 'none'`, HSTS and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (required by the sign-in popup).
+- `robots.txt` asks AI crawlers to stay out. This is a request that well-behaved crawlers honour, not an enforcement.
+- Data access is enforced server-side by `firebase/firestore.rules`. Anything the browser downloads (HTML, JS, CSS) can always be viewed by the visitor.
 
 ## Notes
 
