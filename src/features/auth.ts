@@ -55,14 +55,39 @@ function showSignIn(): void {
     <button class="google-btn" data-action="sign-in">${GOOGLE_ICON}
       Continue with Google
     </button>
+    ${IN_APP_BROWSER ? `<div class="note note-warn" style="margin-top:14px">📱 You're in an app's built-in browser, where Google blocks sign-in. Tap <b>⋮</b> or <b>Share</b> and choose <b>Open in Chrome</b> / <b>Open in Safari</b>.</div>` : ''}
     <div class="auth-privacy">🔒 Your visit data is private to your Google account.</div>`;
+}
+
+/** In-app browsers (WhatsApp, Instagram, Facebook, LinkedIn, Gmail…) where Google refuses sign-in. */
+const IN_APP_BROWSER = /FBAN|FBAV|Instagram|WhatsApp|Line\/|LinkedInApp|GSA\/|Snapchat|; wv\)/i.test(navigator.userAgent);
+
+const FRIENDLY: Record<string, string> = {
+  'auth/popup-closed-by-user': 'The Google window was closed before sign-in finished. Please try again.',
+  'auth/user-cancelled': 'Sign-in was cancelled.',
+  'auth/unauthorized-domain': `This address (${location.host}) isn't allowed for sign-in yet.`,
+  'auth/network-request-failed': 'Network problem. Check your connection, or turn off an ad/tracker blocker for this site.',
+  'auth/too-many-requests': 'Too many attempts. Wait a minute and try again.',
+  'auth/user-disabled': 'This account has been disabled.',
+  'auth/internal-error': 'Google sign-in hit an internal error. Please try again.'
+};
+
+function signInError(e: unknown): void {
+  const code = (e as { code?: string }).code ?? '';
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    toast('ℹ️ ' + FRIENDLY['auth/popup-closed-by-user']);
+    return;
+  }
+  const msg = FRIENDLY[code] ?? (e as Error).message ?? String(e);
+  toast(`⚠️ Sign-in failed: ${msg}${code ? ` (${code})` : ''}`);
+  console.warn('[Thadam] sign-in failed', e);
 }
 
 export async function signInGoogle(): Promise<void> {
   try {
     await getBackend().auth.signIn();
   } catch (e) {
-    toast('⚠️ Sign-in failed: ' + (e as Error).message);
+    signInError(e);
   }
 }
 
@@ -108,5 +133,7 @@ async function onUser(user: AppUser | null): Promise<void> {
 }
 
 export function watchAuth(): void {
-  getBackend().auth.onChange(user => { void onUser(user); });
+  const auth = getBackend().auth;
+  auth.completeRedirect?.().catch(signInError);
+  auth.onChange(user => { void onUser(user); });
 }

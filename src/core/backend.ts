@@ -34,6 +34,8 @@ export interface Store {
 export interface AuthService {
   onChange(cb: (user: AppUser | null) => void): Unsubscribe;
   signIn(): Promise<void>;
+  /** Finishes a redirect sign-in after the page reloads; rejects with the sign-in error, if any. */
+  completeRedirect?(): Promise<void>;
   signOut(): Promise<void>;
 }
 
