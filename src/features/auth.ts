@@ -69,7 +69,8 @@ const FRIENDLY: Record<string, string> = {
   'auth/network-request-failed': 'Network problem. Check your connection, or turn off an ad/tracker blocker for this site.',
   'auth/too-many-requests': 'Too many attempts. Wait a minute and try again.',
   'auth/user-disabled': 'This account has been disabled.',
-  'auth/internal-error': 'Google sign-in hit an internal error. Please try again.'
+  'auth/internal-error': 'Google sign-in hit an internal error. Please try again.',
+  'auth/admin-restricted-operation': 'New sign-ups are switched off for this app right now. Please ask the Thadam admin.'
 };
 
 function signInError(e: unknown): void {
@@ -78,7 +79,9 @@ function signInError(e: unknown): void {
     toast('ℹ️ ' + FRIENDLY['auth/popup-closed-by-user']);
     return;
   }
-  const msg = FRIENDLY[code] ?? (e as Error).message ?? String(e);
+  // Firebase messages look like "Firebase: Error (auth/x)." — the code is shown separately below.
+  const raw = ((e as Error).message ?? String(e)).replace(/^Firebase:\s*/, '').replace(/\s*\(auth\/[^)]*\)\.?$/, '').trim();
+  const msg = FRIENDLY[code] ?? (raw && raw !== 'Error' ? raw : 'Something went wrong.');
   toast(`⚠️ Sign-in failed: ${msg}${code ? ` (${code})` : ''}`);
   console.warn('[Thadam] sign-in failed', e);
 }
