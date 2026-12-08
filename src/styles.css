@@ -440,3 +440,37 @@ button{font-family:var(--disp)}
   .log-cols .col-h:nth-child(n+2):nth-child(-n+4),.log-row>*:nth-child(n+2):nth-child(-n+4){display:none}
   .snip-hdr{flex-direction:column;align-items:stretch}
 }
+
+/* ── Admin ── */
+.adm-panel{padding:20px}
+.adm-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.adm-search{max-width:300px;margin:0}
+.adm-cols,.adm-row{display:grid;grid-template-columns:2.4fr .6fr 1fr 1fr 1fr;gap:12px;align-items:center}
+.adm-cols{padding:9px 14px;border-radius:14px;background:var(--clay2);box-shadow:var(--clay-in);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--txt3)}
+.adm-row{padding:12px 14px;border-radius:16px;cursor:pointer;transition:background .15s,transform .15s;font-size:13px;font-weight:700}
+.adm-row:nth-child(even){background:rgba(124,92,255,.035)}
+.adm-row:hover{background:var(--accent-l);transform:translateY(-1px)}
+.adm-user{display:flex;align-items:center;gap:12px;min-width:0}
+.adm-ava,.viewas-ava{width:38px;height:38px;border-radius:12px;object-fit:cover;flex-shrink:0}
+.adm-ava-fb{display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-weight:800}
+.adm-name{font-weight:800;color:var(--txt1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-email{font-size:12px;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm-num{font-family:'Space Grotesk',sans-serif;font-size:16px;color:var(--txt1)}
+.adm-when{color:var(--txt2);display:flex;align-items:center;gap:7px;white-space:nowrap}
+.adm-dot{width:8px;height:8px;border-radius:50%;background:var(--txt4)}
+.adm-dot.on{background:#3ccf91;box-shadow:0 0 0 3px rgba(60,207,145,.2)}
+.adm-go{text-align:right;color:var(--accent);font-weight:800;opacity:0;transition:opacity .15s}
+.adm-row:hover .adm-go{opacity:1}
+.viewas-bar{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:18px;border:2px solid var(--accent)}
+.viewas-ava.adm-ava-fb{display:flex}
+.viewas-txt{flex:1;min-width:0}
+.viewas-kicker{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.viewas-name{font-size:16px;font-weight:800;color:var(--txt1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewas-email{font-size:12.5px;color:var(--txt3);font-weight:700;margin-left:6px}
+.viewas-exit{white-space:nowrap}
+@media (max-width:760px){
+  .adm-cols,.adm-row{grid-template-columns:1fr auto}
+  .adm-cols>*:nth-child(n+3),.adm-row>*:nth-child(n+3){display:none}
+  .adm-search{max-width:none;width:100%}
+  .viewas-email{display:none}
+}

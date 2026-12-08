@@ -10,6 +10,7 @@ import { mkSpark, pruneCharts } from '../ui/charts';
 import { $, esc, fmtN } from '../ui/dom';
 import { computeGame, heroCard, questsCard, renderHUD, siteLevel, trophiesCard } from '../ui/game';
 import { renderSidebar, renderUserBox } from '../ui/sidebar';
+import { viewAsBanner } from './admin';
 import { siteBadge, statTile, stopListening } from './site-view';
 
 const emptyMap = `
@@ -32,7 +33,7 @@ const siteCard = ({ s, st }: SiteData) => `
           <div class="sc-name">${esc(s.name)}</div>
           <div class="sc-url">${esc(s.url)}</div>
         </div>
-        <span class="sc-lvl">${s.owned ? '' : '🔗 '}Lv ${siteLevel(st.total).lvl}</span>
+        <span class="sc-lvl">${s.sharedFrom ? '🔗 ' : ''}Lv ${siteLevel(st.total).lvl}</span>
       </div>
       <div class="sc-nums">
         <div><div class="sc-val">${fmtN(st.total)}</div><div class="sc-lbl">Total</div></div>
@@ -44,15 +45,9 @@ const siteCard = ({ s, st }: SiteData) => `
 
 let renderSeq = 0;
 
-export async function renderOverview(): Promise<void> {
-  stopListening();
-  const seq = ++renderSeq;
-  const panel = $('mainPanel');
-  panel.innerHTML = `<div class="ov-hdr"><div class="ov-title">Base Camp</div><div class="ov-sub">Loading your world…</div></div>
-  <div style="height:280px;display:flex;align-items:center;justify-content:center"><div class="loading"><div class="spinner"></div><div>Loading analytics…</div></div></div>`;
-  pruneCharts();
-
-  const dataArr: SiteData[] = await Promise.all(state.sites.map(async (s: Site) => {
+/** Recent visits and stats for every site in state.sites. */
+async function loadSiteData(): Promise<SiteData[]> {
+  return Promise.all(state.sites.map(async (s: Site) => {
     try {
       const visits = await getVisits(s.id, 500);
       state.counts[s.id] = visits.length;
@@ -61,20 +56,44 @@ export async function renderOverview(): Promise<void> {
       return { s, st: calcStats([]) };
     }
   }));
+}
+
+/** Fill in your own level/XP (HUD + player card) without showing Base Camp, e.g. when landing on /admin. */
+export async function refreshOwnGame(): Promise<void> {
+  if (state.viewAs || state.game) return;
+  const data = await loadSiteData();
+  if (state.viewAs) return;
+  computeGame(data);
+  renderHUD();
+  renderUserBox(requireUser());
+  renderSidebar();
+}
+
+export async function renderOverview(): Promise<void> {
+  stopListening();
+  const seq = ++renderSeq;
+  const panel = $('mainPanel');
+  panel.innerHTML = `<div class="ov-hdr"><div class="ov-title">Base Camp</div><div class="ov-sub">Loading your world…</div></div>
+  <div style="height:280px;display:flex;align-items:center;justify-content:center"><div class="loading"><div class="spinner"></div><div>Loading analytics…</div></div></div>`;
+  pruneCharts();
+
+  const dataArr = await loadSiteData();
   // Ignore stale renders (user navigated away, or a newer overview render started).
   if (state.view !== 'overview' || seq !== renderSeq) return;
 
   const g = computeGame(dataArr);
-  renderHUD();
-  renderUserBox(requireUser());
+  if (!state.viewAs) {
+    renderHUD();
+    renderUserBox(requireUser());
+  }
 
   let top: Site | null = null, topN = 0;
   for (const { s, st } of dataArr) if (st.total > topN) { topN = st.total; top = s; }
 
   const n = state.sites.length;
-  panel.innerHTML = `
+  panel.innerHTML = `${viewAsBanner()}
   <div class="ov-hdr">
-    <div class="ov-title">Base Camp 🏰</div>
+    <div class="ov-title">${state.viewAs ? `${esc(state.viewAs.name.split(' ')[0])}'s Base Camp` : 'Base Camp'} 🏰</div>
     <div class="ov-sub">Tracking ${n} site${n !== 1 ? 's' : ''}${IS_LOCAL ? ' · local demo data' : ''}</div>
   </div>
   ${heroCard(g)}

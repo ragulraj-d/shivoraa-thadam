@@ -156,6 +156,43 @@ service cloud.firestore {
       return v is string && v.size() <= maxLen;
     }
 
+    // Session 2 ("ocigenai-2.0") asks a different question set. Its responses
+    // are tagged with `session` and use their own `s2_` fields, so they can
+    // never be averaged with session 1 answers. Session 1 keeps its original
+    // rule below, untouched: it neither needs nor accepts the `session` field.
+    //
+    // This list must match src/scripts/config/sessions/ocigenai-2.js.
+    function isSession2Evaluation(d) {
+      return d.keys().hasOnly([
+               'session', 'name', 'ts', 'createdAt',
+               'overall', 'nps',
+               's2_build', 's2_pace', 's2_labs', 's2_confidence', 's2_support', 's2_material',
+               'best', 'improve'
+             ])
+             && d.keys().hasAll([
+               'session', 'name', 'createdAt',
+               'overall', 'nps',
+               's2_build', 's2_pace', 's2_labs', 's2_confidence', 's2_support', 's2_material',
+               'best', 'improve'
+             ])
+             && d.session == 'ocigenai-2.0'
+             && score(d.overall)
+             && score(d.s2_build)
+             && score(d.s2_pace)
+             && score(d.s2_labs)
+             && score(d.s2_confidence)
+             && score(d.s2_support)
+             && score(d.s2_material)
+             && d.nps is int
+             && d.nps >= 0
+             && d.nps <= 10
+             && text(d.name, 80)
+             && text(d.best, 2000)
+             && text(d.improve, 2000)
+             && text(d.ts, 60)
+             && d.createdAt == request.time;
+    }
+
     match /evaluations/{docId} {
       allow read: if isFeedbackAdmin();
 
@@ -190,6 +227,9 @@ service cloud.firestore {
         // backdate or forward-date a response.
         && request.resource.data.createdAt == request.time;
 
+      // Session 2 responses. Rules OR together, so this widens nothing above.
+      allow create: if isSession2Evaluation(request.resource.data);
+
       // A response is a record of what someone said at a point in time.
       // Nobody edits it afterwards, including the admin.
       allow update, delete: if false;
@@ -216,6 +256,16 @@ service cloud.firestore {
       return thadamUser() && request.auth.uid == uid;
     }
 
+    // The Thadam admin (/admin) can list users and read every user's portal,
+    // read-only. Google accounts always carry a verified email that only the
+    // account holder controls, and thadamUser() requires Google sign-in, so
+    // this cannot be claimed by registering the address with another provider.
+    function isThadamAdmin() {
+      return thadamUser()
+             && request.auth.token.email_verified == true
+             && request.auth.token.email == 'officialtechanandha@gmail.com';
+    }
+
     function hasGrantFrom(ownerUid) {
       return exists(/databases/$(database)/documents/users/$(request.auth.uid)/syncedAccounts/$(ownerUid));
     }
@@ -229,7 +279,7 @@ service cloud.firestore {
     }
 
     function canViewSite(siteId) {
-      return thadamUser() && exists(siteDoc(siteId))
+      return isThadamAdmin() || thadamUser() && exists(siteDoc(siteId))
              && (get(siteDoc(siteId)).data.ownerUid == request.auth.uid
                  || hasGrantFrom(get(siteDoc(siteId)).data.ownerUid));
     }
@@ -249,7 +299,7 @@ service cloud.firestore {
 
     // A user's dashboard list of sites. Writing an entry requires owning the site.
     match /users/{userId}/sites/{siteId} {
-      allow read: if isSelf(userId) || (thadamUser() && hasGrantFrom(userId));
+      allow read: if isSelf(userId) || isThadamAdmin() || (thadamUser() && hasGrantFrom(userId));
       allow create, update: if isSelf(userId)
         && validSiteEntry(request.resource.data)
         && ownsSite(siteId);
@@ -258,7 +308,8 @@ service cloud.firestore {
 
     // Sync grants: created only by redeeming a valid, unexpired code from that owner.
     match /users/{userId}/syncedAccounts/{ownerUid} {
-      allow read, delete: if isSelf(userId);
+      allow read: if isSelf(userId) || isThadamAdmin();
+      allow delete: if isSelf(userId);
       allow create: if isSelf(userId)
         && ownerUid != userId
         && request.resource.data.keys().hasOnly(['ownerUid', 'label', 'code', 'addedAt'])
@@ -269,6 +320,26 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/syncCodes/$(request.resource.data.code))
         && get(/databases/$(database)/documents/syncCodes/$(request.resource.data.code)).data.ownerUid == ownerUid
         && get(/databases/$(database)/documents/syncCodes/$(request.resource.data.code)).data.expiresAt > request.time.toMillis();
+    }
+
+    // User registry: each user records themselves at sign-in so the admin
+    // page can list everyone. Email must match the signed-in account.
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'email', 'photoURL', 'firstSeen', 'lastSeen'])
+             && d.keys().hasAll(['name', 'email', 'photoURL', 'firstSeen', 'lastSeen'])
+             && d.name is string && d.name.size() <= 200
+             && d.email == request.auth.token.email
+             && d.photoURL is string && d.photoURL.size() <= 2048
+             && d.firstSeen is int && d.lastSeen is int;
+    }
+
+    match /thadamUsers/{uid} {
+      allow get: if isSelf(uid) || isThadamAdmin();
+      allow list: if isThadamAdmin();
+      allow create: if isSelf(uid) && validProfile(request.resource.data);
+      allow update: if isSelf(uid) && validProfile(request.resource.data)
+        && request.resource.data.firstSeen == resource.data.firstSeen;
+      allow delete: if isThadamAdmin();
     }
 
     // The user's current sync code.
@@ -295,10 +366,11 @@ service cloud.firestore {
     // site ID; never transferred or deleted. Reading a site ID nobody has
     // claimed yet is allowed so the app can check before claiming it.
     match /sites/{siteId} {
-      allow get: if thadamUser()
-        && (resource == null
-            || resource.data.ownerUid == request.auth.uid
-            || hasGrantFrom(resource.data.ownerUid));
+      allow get: if isThadamAdmin()
+        || thadamUser()
+           && (resource == null
+               || resource.data.ownerUid == request.auth.uid
+               || hasGrantFrom(resource.data.ownerUid));
       allow list: if false;
       allow create: if thadamUser()
         && siteId.matches('site_[a-z0-9]{4,40}')

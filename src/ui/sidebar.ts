@@ -4,7 +4,7 @@
 import { IS_LOCAL } from '../core/config';
 import { state } from '../core/state';
 import { renderSyncBox } from '../features/sync';
-import type { AppUser } from '../types';
+import type { AppUser, View } from '../types';
 import { $, byId, esc, fmtN, initial, safeColor } from './dom';
 import { levelFor } from './game';
 
@@ -20,7 +20,7 @@ export function renderSidebar(): void {
       <div class="site-row${state.curSite === s.id ? ' active' : ''}" data-id="${id}" data-action="nav-site">
         <div class="site-dot" style="background:${safeColor(s.color)}"></div>
         <div class="site-label">${esc(s.name)}</div>
-        ${!s.owned ? '<span class="site-shared-tag">shared</span>' : ''}
+        ${s.sharedFrom ? '<span class="site-shared-tag">shared</span>' : ''}
         <div class="site-badge">${n != null ? fmtN(n) : '·'}</div>
       </div>`;
     }).join('');
@@ -28,9 +28,10 @@ export function renderSidebar(): void {
   renderSyncBox();
 }
 
-export function setActiveNav(view: 'overview' | 'site', siteId?: string): void {
+export function setActiveNav(view: View, siteId?: string): void {
   document.querySelectorAll('.nav-item, .site-row').forEach(x => x.classList.remove('active'));
   if (view === 'overview') $('navOv').classList.add('active');
+  else if (view === 'admin') $('navAdmin').classList.add('active');
   else if (siteId) {
     document.querySelectorAll<HTMLElement>('.site-row').forEach(r => {
       if (r.dataset.id === siteId) r.classList.add('active');

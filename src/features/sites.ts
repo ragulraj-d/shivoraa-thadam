@@ -8,17 +8,26 @@ import { $, setText, toast } from '../ui/dom';
 import { markSiteSeen } from '../ui/game';
 import { closeAdd, closeRename, getPickedColor, getRenamingId } from '../ui/modals';
 import { closeDrawer, renderSidebar, setActiveNav } from '../ui/sidebar';
+import { renderAdmin } from './admin';
 import { renderOverview } from './overview';
 import { renderSiteShell } from './site-view';
 
-export function nav(view: 'overview'): void;
+/** URL for what's on screen: /admin, /admin/u/{uid} while viewing a user, otherwise /. */
+function syncUrl(view: 'overview' | 'site' | 'admin'): void {
+  const path = view === 'admin' ? '/admin' : state.viewAs ? `/admin/u/${encodeURIComponent(state.viewAs.uid)}` : '/';
+  if (location.pathname !== path) history.pushState(null, '', path);
+}
+
+export function nav(view: 'overview' | 'admin'): void;
 export function nav(view: 'site', id: string): void;
-export function nav(view: 'overview' | 'site', id?: string): void {
+export function nav(view: 'overview' | 'site' | 'admin', id?: string): void {
   closeDrawer();
   state.view = view;
   state.curSite = id ?? null;
   setActiveNav(view, id);
-  if (view === 'overview') void renderOverview();
+  syncUrl(view);
+  if (view === 'admin') void renderAdmin();
+  else if (view === 'overview') void renderOverview();
   else if (id) {
     markSiteSeen(id);
     renderSiteShell(id);

@@ -51,6 +51,19 @@ export interface SiteOwnerDoc {
   createdAt: number;
 }
 
+/** thadamUsers/{uid} — written by each user at sign-in; listed by the admin page */
+export interface ThadamUserDoc {
+  name: string;
+  email: string;
+  photoURL: string;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+export interface ThadamUser extends ThadamUserDoc {
+  uid: string;
+}
+
 /** syncCodes/{code} */
 export interface SyncCodeDoc {
   ownerUid: string;
@@ -95,4 +108,4 @@ export interface SiteData {
   st: SiteStats;
 }
 
-export type View = 'overview' | 'site';
+export type View = 'overview' | 'site' | 'admin';

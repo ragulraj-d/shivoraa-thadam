@@ -8,7 +8,7 @@ import type { Backend, DocRow, QueryOptions, Store } from './backend';
 
 type Doc = Record<string, unknown>;
 
-const KEY = 'thadam_local_db_v2';
+const KEY = 'thadam_local_db_v3';
 const USER: AppUser = { uid: 'local-dev', displayName: 'Local Player', email: 'localhost · demo mode', photoURL: null };
 
 const autoId = () => Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
@@ -54,15 +54,31 @@ function fakeVisit(siteUrl: string, ts: number): Visit {
 
 function seed(): Record<string, Doc> {
   const store: Record<string, Doc> = {};
-  const sites = [
-    { id: 'site_demo0001', name: 'Portfolio', url: 'https://portfolio.example.dev', color: '#7c5cff', n: 220 },
-    { id: 'site_demo0002', name: 'Online Store', url: 'https://shop.example.dev', color: '#ff7eb6', n: 140 },
-    { id: 'site_demo0003', name: 'Blog', url: 'https://blog.example.dev', color: '#2ec4b6', n: 70 }
-  ];
   const now = Date.now();
+  const people = [
+    { uid: USER.uid, name: USER.displayName!, email: USER.email!, firstDays: 30, lastMin: 0 },
+    { uid: 'demo-priya', name: 'Priya Raman', email: 'priya@example.dev', firstDays: 12, lastMin: 40 },
+    { uid: 'demo-arun', name: 'Arun Kumar', email: 'arun@example.dev', firstDays: 5, lastMin: 60 * 30 },
+    { uid: 'demo-meera', name: 'Meera S', email: 'meera@example.dev', firstDays: 2, lastMin: 60 * 24 * 3 }
+  ];
+  for (const p of people) {
+    store[`thadamUsers/${p.uid}`] = {
+      name: p.name, email: p.email, photoURL: '',
+      firstSeen: now - p.firstDays * 86400000, lastSeen: now - p.lastMin * 60000
+    };
+  }
+  const sites = [
+    { owner: USER.uid, id: 'site_demo0001', name: 'Portfolio', url: 'https://portfolio.example.dev', color: '#7c5cff', n: 220 },
+    { owner: USER.uid, id: 'site_demo0002', name: 'Online Store', url: 'https://shop.example.dev', color: '#ff7eb6', n: 140 },
+    { owner: USER.uid, id: 'site_demo0003', name: 'Blog', url: 'https://blog.example.dev', color: '#2ec4b6', n: 70 },
+    { owner: 'demo-priya', id: 'site_demo0101', name: 'Priya Designs', url: 'https://priya.example.dev', color: '#ffb020', n: 90 },
+    { owner: 'demo-priya', id: 'site_demo0102', name: 'Recipe Hub', url: 'https://recipes.example.dev', color: '#3ccf91', n: 45 },
+    { owner: 'demo-arun', id: 'site_demo0201', name: 'Arun Tech', url: 'https://aruntech.example.dev', color: '#4d9fff', n: 60 }
+  ];
   sites.forEach((s, i) => {
     const site: SiteDoc = { name: s.name, url: s.url, color: s.color, added: now - (30 - i) * 86400000 };
-    store[`users/${USER.uid}/sites/${s.id}`] = { ...site };
+    store[`users/${s.owner}/sites/${s.id}`] = { ...site };
+    store[`sites/${s.id}`] = { ownerUid: s.owner, createdAt: site.added };
     for (let k = 0; k < s.n; k++) {
       // bias toward recent days
       const age = Math.floor(Math.pow(Math.random(), 1.8) * 13 * 86400000) + Math.floor(Math.random() * 3600000);

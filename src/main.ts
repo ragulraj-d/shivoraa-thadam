@@ -6,7 +6,9 @@ import type { Backend } from './core/backend';
 import { IS_LOCAL } from './core/config';
 import { initBackend } from './core/db';
 import { state } from './core/state';
+import { enterViewAs, exitViewAs } from './features/admin';
 import { doSignOut, signInGoogle, watchAuth } from './features/auth';
+import { routeFromUrl } from './features/router';
 import { delSite, doAdd, doRename, nav } from './features/sites';
 import { copySnippet } from './features/snippet';
 import {
@@ -32,6 +34,9 @@ function wireEvents(): void {
   registerActions({
     // navigation
     'nav-overview': () => nav('overview'),
+    'nav-admin': () => nav('admin'),
+    'view-user': d => { if (d.uid) void enterViewAs(d.uid); },
+    'exit-view': () => void exitViewAs(),
     'nav-site': d => { if (d.id) nav('site', d.id); },
     'toggle-drawer': () => toggleDrawer(),
     'close-drawer': () => closeDrawer(),
@@ -59,6 +64,7 @@ function wireEvents(): void {
     'sign-out': () => void doSignOut()
   });
   installActionListener();
+  window.addEventListener('popstate', () => void routeFromUrl());
   installSiteContextMenu();
   installSyncInputFormatter();
 

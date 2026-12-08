@@ -2,7 +2,7 @@
 // MODALS — Add Site + Rename (the Sync modal lives in features/sync.ts)
 // ═══════════════════════════════════════════════
 import { state } from '../core/state';
-import { $, esc } from './dom';
+import { $, esc, toast } from './dom';
 
 export const COLORS = [
   '#7c5cff', '#ff7eb6', '#2ec4b6', '#ffb020', '#4d9fff', '#ff5a6e',
@@ -14,6 +14,7 @@ let pickedColor: string = COLORS[0];
 export const getPickedColor = (): string => pickedColor;
 
 export function openAdd(): void {
+  if (state.viewAs) { toast('🛡️ Read-only: go back to your own portal to add sites'); return; }
   pickedColor = COLORS[state.sites.length % COLORS.length];
   $('colorRow').innerHTML = COLORS.map(c =>
     `<div class="col-opt${c === pickedColor ? ' sel' : ''}" data-action="pick-color" data-c="${esc(c)}" style="background:${c}"></div>`

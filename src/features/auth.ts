@@ -2,12 +2,13 @@
 // AUTH — Google sign-in screen + session start/stop (skipped on localhost)
 // ═══════════════════════════════════════════════
 import { APP_VERSION, IS_LOCAL } from '../core/config';
-import { getBackend, loadAllSites } from '../core/db';
+import { checkIsAdmin, getBackend, loadAllSites, registerUser } from '../core/db';
 import { state } from '../core/state';
 import type { AppUser } from '../types';
 import { $, esc, toast } from '../ui/dom';
 import { renderSidebar, renderUserBox } from '../ui/sidebar';
-import { renderOverview } from './overview';
+import { applyPortalChrome } from './admin';
+import { routeFromUrl } from './router';
 import { stopListening } from './site-view';
 import { renderSyncBox, resetSync } from './sync';
 
@@ -80,6 +81,8 @@ async function onUser(user: AppUser | null): Promise<void> {
     state.sites = [];
     state.counts = {};
     state.game = null;
+    state.isAdmin = false;
+    state.viewAs = null;
     resetSync();
     stopListening();
     showSignIn();
@@ -94,11 +97,14 @@ async function onUser(user: AppUser | null): Promise<void> {
   }
   renderUserBox(user);
 
+  // Record this user for the admin list, then ask the database whether we are the admin.
+  await registerUser().catch(e => console.warn('[Thadam] could not register user', e));
+  state.isAdmin = await checkIsAdmin();
   try { await loadAllSites(); } catch (e) { console.warn(e); state.sites = []; }
+  applyPortalChrome();
   renderSyncBox();
   renderSidebar();
-  state.view = 'overview';
-  void renderOverview();
+  await routeFromUrl();
 }
 
 export function watchAuth(): void {

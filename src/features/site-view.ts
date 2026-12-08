@@ -10,6 +10,7 @@ import { mkBar, mkDonut, mkLine, pruneCharts } from '../ui/charts';
 import { $, byId, esc, flagImg, fmtN, initial, safeColor, setText } from '../ui/dom';
 import { siteLevel } from '../ui/game';
 import { renderSidebar } from '../ui/sidebar';
+import { viewAsBanner } from './admin';
 import { nav } from './sites';
 import { genSnippet } from './snippet';
 
@@ -60,14 +61,14 @@ export function renderSiteShell(siteId: string): void {
   lastLogTop = null;
   const sid = esc(siteId);
 
-  $('mainPanel').innerHTML = `
+  $('mainPanel').innerHTML = `${viewAsBanner()}
   <div class="site-hdr clay">
     <div class="site-hdr-l">
       ${siteBadge(site)}
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px">
           <div class="site-name" id="siteNameEl">${esc(site.name)}</div>
-          ${!site.owned ? '<span class="badge badge-p">shared · read-only</span>' : ''}
+          ${site.sharedFrom ? '<span class="badge badge-p">shared · read-only</span>' : ''}
         </div>
         <div class="site-url">${esc(site.url)}</div>
       </div>

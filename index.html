@@ -68,13 +68,16 @@
         <div class="nav-item active" id="navOv" data-action="nav-overview">
           <span class="nav-ico">🏰</span><span>Base Camp</span>
         </div>
+        <div class="nav-item" id="navAdmin" data-action="nav-admin" style="display:none">
+          <span class="nav-ico">🛡️</span><span>Admin</span>
+        </div>
       </div>
 
-      <div class="sb-sec">My Sites</div>
+      <div class="sb-sec" id="sbSitesLbl">My Sites</div>
       <div class="site-list" id="siteList"></div>
 
       <div class="sb-foot">
-        <button class="add-btn" data-action="open-add">＋ Add Site</button>
+        <button class="add-btn" id="addSiteBtn" data-action="open-add">＋ Add Site</button>
 
         <div class="sync-box clay-in" id="syncCodeBox">
           <div class="sync-lbl">🔄 Sync Code</div>

@@ -124,14 +124,14 @@ export function computeGame(dataArr: SiteData[]): GameState {
 
   const xp = total + uniq * 2 + nSites * 50 + unlocked * 75 + questXp;
   const game: GameState = { total, todayN, uniq, countries: countries.size, streak, ach, unlocked, quests, xp, lv: levelFor(xp) };
-  state.game = game;
+  if (!state.viewAs) state.game = game; // a viewed user's stats never replace your own
   announceProgress(game);
   return game;
 }
 
 // ── Level-up / achievement toasts (remembered per browser) ──
 function announceProgress(g: GameState): void {
-  if (!state.user) return;
+  if (!state.user || state.viewAs) return;
   const k = 'thadam_prog_' + state.user.uid;
   let prev: { lvl: number; ach: string[] } | null = null;
   try { prev = JSON.parse(localStorage.getItem(k) || 'null'); } catch { /* ignore */ }
@@ -175,7 +175,7 @@ export function renderHUD(): void {
 
 // ── Overview widgets ──
 export function heroCard(g: GameState): string {
-  const user = requireUser();
+  const user = state.viewAs ? { displayName: state.viewAs.name, email: state.viewAs.email } : requireUser();
   const toNext = g.lv.next
     ? `${fmtN(g.xp - g.lv.floor)} / ${fmtN(g.lv.next - g.lv.floor)} XP to Lv ${g.lv.lvl + 1}`
     : 'Max level reached!';

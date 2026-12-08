@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════
-// DB — data layer (sites, visits, sync codes, legacy migration)
+// DB — data layer (sites, visits, sync codes, user registry)
 // ═══════════════════════════════════════════════
-import type { Site, SiteDoc, SiteOwnerDoc, SyncCodeDoc, SyncedAccountDoc, Visit } from '../types';
+import type { Site, SiteDoc, SiteOwnerDoc, SyncCodeDoc, SyncedAccountDoc, ThadamUser, ThadamUserDoc, Visit } from '../types';
 import type { Backend, DocRow, Unsubscribe } from './backend';
 import { requireUser, state } from './state';
 
@@ -41,19 +41,25 @@ async function listSitesOf(uid: string): Promise<DocRow<SiteDoc>[]> {
   return store().list<SiteDoc>(sitesPath(uid), { orderBy: { field: 'added', dir: 'asc' } });
 }
 
-export async function loadOwnSites(): Promise<Site[]> {
-  const rows = await listSitesOf(requireUser().uid);
-  return rows.map(r => ({ id: r.id, ...r.data, owned: true }));
+/** A user's own sites. `owned` (editable) only when that user is the one signed in. */
+export async function loadOwnSites(uid = requireUser().uid): Promise<Site[]> {
+  const rows = await listSitesOf(uid);
+  const mine = uid === requireUser().uid;
+  return rows.map(r => ({ id: r.id, ...r.data, owned: mine, ...(mine ? {} : { ownerUid: uid }) }));
 }
 
-export async function listSyncedAccounts(): Promise<SyncedAccountDoc[]> {
-  const rows = await store().list<SyncedAccountDoc>(syncedPath(requireUser().uid));
+export async function countSitesOf(uid: string): Promise<number> {
+  return (await listSitesOf(uid)).length;
+}
+
+export async function listSyncedAccounts(uid = requireUser().uid): Promise<SyncedAccountDoc[]> {
+  const rows = await store().list<SyncedAccountDoc>(syncedPath(uid));
   return rows.map(r => r.data);
 }
 
-export async function loadSyncedSites(): Promise<Site[]> {
+export async function loadSyncedSites(uid = requireUser().uid): Promise<Site[]> {
   const synced: Site[] = [];
-  for (const { ownerUid, label } of await listSyncedAccounts()) {
+  for (const { ownerUid, label } of await listSyncedAccounts(uid)) {
     try {
       const rows = await listSitesOf(ownerUid);
       rows.forEach(r => synced.push({ id: r.id, ...r.data, owned: false, ownerUid, sharedFrom: label || ownerUid }));
@@ -84,12 +90,53 @@ export async function claimSite(siteId: string): Promise<void> {
   }
 }
 
-export async function loadAllSites(): Promise<void> {
-  const own = await loadOwnSites();
-  // Sites added before ownership records existed get claimed on first load.
-  await Promise.all(own.map(s => claimSite(s.id).catch(() => { /* owned elsewhere or offline */ })));
-  const shared = await loadSyncedSites();
+/** Loads the sites of the portal on screen (your own, or the user an admin is viewing). */
+export async function loadAllSites(uid = requireUser().uid): Promise<void> {
+  const own = await loadOwnSites(uid);
+  if (uid === requireUser().uid) {
+    // Sites added before ownership records existed get claimed on first load.
+    await Promise.all(own.map(s => claimSite(s.id).catch(() => { /* owned elsewhere or offline */ })));
+  }
+  const shared = await loadSyncedSites(uid).catch(() => [] as Site[]);
   state.sites = [...own, ...shared];
+}
+
+// ── User registry (thadamUsers) ──
+/** Record the signed-in user so the admin page can list them. */
+export async function registerUser(): Promise<void> {
+  const u = requireUser();
+  const path = `thadamUsers/${u.uid}`;
+  const now = Date.now();
+  const existing = await store().get<ThadamUserDoc>(path);
+  const doc: ThadamUserDoc = {
+    name: (u.displayName || u.email || 'User').slice(0, 200),
+    email: u.email || '',
+    photoURL: (u.photoURL || '').slice(0, 2048),
+    firstSeen: existing?.firstSeen ?? now,
+    lastSeen: now
+  };
+  await store().set(path, doc);
+}
+
+/** Admin only: every registered user, most recently active first. */
+export async function listThadamUsers(): Promise<ThadamUser[]> {
+  const rows = await store().list<ThadamUserDoc>('thadamUsers', { orderBy: { field: 'lastSeen', dir: 'desc' } });
+  return rows.map(r => ({ uid: r.id, ...r.data }));
+}
+
+export async function getThadamUser(uid: string): Promise<ThadamUser | null> {
+  const d = await store().get<ThadamUserDoc>(`thadamUsers/${uid}`);
+  return d ? { uid, ...d } : null;
+}
+
+/** Asks the database rather than trusting the browser: only the admin may list users. */
+export async function checkIsAdmin(): Promise<boolean> {
+  try {
+    await store().list('thadamUsers', { limit: 1 });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Claims the site (if needed) and adds it to the user's dashboard. */
